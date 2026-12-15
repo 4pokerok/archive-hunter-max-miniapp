@@ -9,11 +9,11 @@ const baseProducts = [
   { id: 'demo-2', name: 'New Balance 2002R', brand: 'New Balance', category: 'Обувь', size: '43', condition: 'Хорошее', cost: 6900, price: 12500, photo: 'shoe', status: 'stock' },
   { id: 'demo-3', name: 'Salomon Technical Shell', brand: 'Salomon', category: 'Верхняя одежда', size: 'M', condition: 'Отличное', cost: 5250, price: 9600, photo: 'shell', status: 'stock' },
   { id: 'demo-4', name: 'Levi’s 501 Vintage', brand: 'Levi’s', category: 'Джинсы', size: 'W32', condition: 'Хорошее', cost: 2500, price: 5400, photo: 'denim', status: 'stock' },
-];
+].map((item, index) => ({ ...item, purchasedAt: Date.now() - [5, 14, 34, 52][index] * dayMs }));
 const demoSales = [4100, 6200, 3900, 7500, 5400, 8300, 10800];
 const demoTurnover = demoSales.reduce((a, b) => a + b, 0);
 const previousWeeks = [43300, 39100, 36200];
-const money = new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'RUB', maximumFractionDigits: 0 });
+const money = new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'RUB', minimumFractionDigits: 0, maximumFractionDigits: 2 });
 const number = new Intl.NumberFormat('ru-RU');
 const STORAGE_KEY = 'archive-hunter-demo-v1';
 const themes = {
@@ -22,6 +22,7 @@ const themes = {
   amber: ['Янтарь', '#211519'],
   jade: ['Нефрит', '#e7eee8'],
   mono: ['Чёрно-белый', '#141414'],
+  glass: ['Стекло', '#e4e6f4'],
 };
 const page = document.querySelector('#content');
 const modal = document.querySelector('#modal');
@@ -31,6 +32,8 @@ const usesMobileNav = matchMedia('(max-width: 800px)');
 let toastTimer;
 let chartPeriod = 'week';
 let warehouseStatus = 'all';
+let warehouseSort = 'recent';
+let analyticsPeriod = 'all';
 let warehouseQuery = '';
 let routeTransition;
 let openStockSearch = false;
@@ -47,6 +50,10 @@ const demo = {
   products: Array.isArray(saved.products) ? saved.products : baseProducts,
   searches: Array.isArray(saved.searches) ? saved.searches : [{ id: 'sample-search', query: 'Nike Tech Fleece', region: 'Вся Россия', cap: 6000 }],
   expenses: Array.isArray(saved.expenses) ? saved.expenses : [{ title: 'Упаковка и доставка', amount: 1250 }],
+  purchases: Array.isArray(saved.purchases) ? saved.purchases : [],
+  importedListings: Array.isArray(saved.importedListings) ? saved.importedListings : [],
+  notifications: ['instant', 'digest'].includes(saved.notifications) ? saved.notifications : 'off',
+  alerts: Array.isArray(saved.alerts) ? saved.alerts : [],
 };
 
 const demoListings = baseProducts.map((item, index) => ({
@@ -88,16 +95,19 @@ function safe(value) {
 
 function makeID() { return globalThis.crypto?.randomUUID?.() || `demo-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`; }
 function formatMoney(value) { return money.format(value); }
+function formatDay(value) { return new Date(Number(value)).toLocaleDateString('ru-RU'); }
+function knownSales() { return demo.products.filter((item) => item.status === 'sold'); }
 function subtext(product) { return [product.brand, product.size && `Размер ${product.size}`].filter(Boolean).join(' · '); }
-function revenue() { return demoTurnover + demo.products.filter((p) => p.status === 'sold').reduce((sum, p) => sum + p.soldFor, 0); }
+function revenue() { return demoTurnover + knownSales().reduce((sum, p) => sum + Number(p.soldFor), 0); }
 function profit() {
-  const sold = demo.products.filter((p) => p.status === 'sold');
-  return 18400 + sold.reduce((sum, p) => sum + p.soldFor - p.cost, 0) - demo.expenses.reduce((sum, e) => sum + e.amount, 0);
+  return 18400 + knownSales().reduce((sum, p) => sum + itemEconomics(p, p.soldFor).profit, 0) -
+    demo.expenses.reduce((sum, e) => sum + e.amount, 0);
 }
 
 const botURL = 'https://t.me/ArchiveHunter_Astrakhan_bot';
 const navigation = [...document.querySelectorAll('#desktop-nav, #mobile-nav')];
-const warehouseFilters = [['all', 'Все товары'], ['stock', 'В наличии'], ['sold', 'Проданы']];
+const warehouseFilters = [['all', 'Все товары'], ['stock', 'В наличии'], ['aging', 'Залежались'], ['sold', 'Проданы']];
+const notificationModes = [['off', 'Выключены'], ['instant', 'Сразу'], ['digest', 'Подборкой']];
 const navSymbols = {
   overview: '<path d="M2.8 11.3 11 4a1.5 1.5 0 0 1 2 0l8.2 7.3" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M5.2 12.2 12 6.3l6.8 5.9v6.9a1.6 1.6 0 0 1-1.6 1.6H14v-5.3h-4v5.3H6.8a1.6 1.6 0 0 1-1.6-1.6z" fill="currentColor"/>',
   warehouse: '<g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 19.9 11 21 3.2 17V7.4L11 3.5l7.8 3.9v4.5M3.2 7.4 11 11l7.8-3.6M11 11v10M7 5.5l7.8 3.7"/><circle cx="18" cy="17.8" r="4.2"/><path d="m16.2 17.8 1.2 1.2 2.3-2.6"/></g>',
@@ -232,12 +242,18 @@ function botLink(label, style = 'secondary') {
   return `<a class="button ${style}" href="${botURL}" target="_blank" rel="noopener noreferrer">${label}</a>`;
 }
 
+function telegramDraft(text, label) {
+  const url = new URL(botURL);
+  url.searchParams.set('text', text);
+  return `<a class="button secondary" href="${safe(url.href)}" target="_blank" rel="noopener noreferrer">${label}</a>`;
+}
+
 function displayAmount(value) {
   return safe(value).replace(/\s*₽$/, '&#8239;<span class="currency">₽</span>');
 }
 
-function metric(label, value, accent = false) {
-  return `<div class="metric${accent ? ' accent' : ''}"><dt>${label}</dt><dd>${displayAmount(value)}</dd></div>`;
+function metric(label, value, accent = false, extraClass = '') {
+  return `<div class="metric${accent ? ' accent' : ''}${extraClass ? ` ${extraClass}` : ''}"><dt>${label}</dt><dd>${displayAmount(value)}</dd></div>`;
 }
 
 function chart() {
@@ -269,10 +285,12 @@ function productPrice(product) {
 
 function card(product, index) {
   const sold = product.status === 'sold';
+  const age = sold ? null : daysBetween(product.purchasedAt);
+  const status = sold ? ' · Продан' : age === null ? '' : ` · ${age} дн.`;
   return `<button type="button" class="product-card" data-action="product" data-id="${safe(product.id)}" style="--i:${index % 8}">
     ${productImage(product)}
     <span class="product-info"><strong class="product-title">${safe(product.name)}</strong>
-    <span class="product-meta">${safe(subtext(product) || product.category || 'Товар')}${sold ? ' · Продан' : ''}</span><b class="product-price">${productPrice(product)}</b></span></button>`;
+    <span class="product-meta">${safe(subtext(product) || product.category || 'Товар')}${status}</span><b class="product-price">${productPrice(product)}</b></span></button>`;
 }
 
 function cards(products) {
@@ -299,8 +317,9 @@ function overview() {
         <button type="button" class="quick-action" data-action="expense"><span>Новый расход</span></button>
       </div></section>
       <dl class="kpis stock-kpis" aria-label="Склад">
-        ${metric('В наличии', `${number.format(stock.length)} шт.`)}
-        ${metric('Продано', `${number.format(soldCount)} шт.`)}
+        ${metric('В наличии', `${number.format(stock.length)} шт.`, false, 'stock-in')}
+        ${metric('К закупке', `${number.format(demo.purchases.length)} шт.`, false, 'stock-buy')}
+        ${metric('Продано', `${number.format(soldCount)} шт.`, false, 'stock-sold')}
       </dl>
       <section class="recent" aria-labelledby="recent-title"><div class="section-head"><h2 id="recent-title">Последние товары</h2><a href="#warehouse">Весь склад</a></div>${cards(demo.products.slice(0, 4))}</section>
       ${chart()}
@@ -309,15 +328,36 @@ function overview() {
 
 function visibleProducts() {
   const query = warehouseQuery.trim().toLocaleLowerCase('ru');
-  return demo.products.filter((product) => (warehouseStatus === 'all' || product.status === warehouseStatus) &&
-    [product.name, product.brand, product.category, product.size].some((value) => String(value ?? '').toLocaleLowerCase('ru').includes(query)));
+  const products = demo.products.filter((product) => {
+    const statusMatches = warehouseStatus === 'aging'
+      ? product.status === 'stock' && daysBetween(product.purchasedAt) >= stockAgeLimit
+      : warehouseStatus === 'all' || warehouseStatus === product.status;
+    return statusMatches && [product.name, product.brand, product.category, product.size]
+      .some((value) => String(value ?? '').toLocaleLowerCase('ru').includes(query));
+  });
+  if (warehouseSort === 'age') {
+    const age = (item) => daysBetween(item.purchasedAt, item.status === 'sold' ? item.soldAt || null : Date.now()) ?? -1;
+    products.sort((a, b) => age(b) - age(a));
+  }
+  if (warehouseSort === 'cost') products.sort((a, b) => Number(b.cost) - Number(a.cost));
+  return products;
+}
+
+function agingSummary() {
+  const aging = demo.products.filter((item) => item.status === 'stock' && daysBetween(item.purchasedAt) >= stockAgeLimit);
+  const tied = aging.reduce((sum, item) => sum + Number(item.cost), 0);
+  return `<div class="section-head aging-summary"><p>${aging.length} шт. на складе от ${stockAgeLimit} дней · ${formatMoney(tied)} вложено</p></div>`;
 }
 
 function warehouse() {
   return `${pageHead('Склад', actionButton('add', 'Добавить товар'))}
     <div class="warehouse-tools"><div class="stock-filters" aria-label="Статус товара">${warehouseFilters.map(([id, label]) =>
       `<button class="filter" type="button" data-action="filter" data-id="${id}" aria-pressed="${warehouseStatus === id}">${label}</button>`).join('')}</div>
-    <label class="search-field"><input id="warehouse-search" type="search" value="${safe(warehouseQuery)}" placeholder="Поиск по складу" aria-label="Поиск по складу"></label></div>
+    <label class="search-field"><input id="warehouse-search" type="search" value="${safe(warehouseQuery)}" placeholder="Поиск по складу" aria-label="Поиск по складу"></label>
+    <label class="field sort-field">Сортировка<select id="warehouse-sort" aria-label="Сортировка">${[
+      ['recent', 'Последние добавленные'], ['age', 'Дольше на складе'], ['cost', 'Дороже в закупке'],
+    ].map(([value, label]) => `<option value="${value}" ${warehouseSort === value ? 'selected' : ''}>${label}</option>`).join('')}</select></label></div>
+    ${agingSummary()}
     <p id="warehouse-count" class="result-count" aria-live="polite">${number.format(visibleProducts().length)} в списке</p>
     <section id="warehouse-results" aria-label="Товары">${cards(visibleProducts())}</section>`;
 }
@@ -332,8 +372,11 @@ function avito() {
   const items = demo.searches.map((item, index) => `<li class="record" style="--i:${index % 8}">
     <div><h3>${safe(item.query)}</h3><p>${safe(item.region)}${item.cap ? ` · до ${formatMoney(item.cap)}` : ''}</p></div>
     <div class="record-actions"><button class="icon-button" type="button" data-action="run-search" data-id="${safe(item.id)}" aria-label="Запустить поиск ${safe(item.query)}">Запустить</button>
+    <button class="icon-button" type="button" data-action="telegram-alert" data-id="${safe(item.id)}" aria-label="Настроить Telegram для ${safe(item.query)}">Telegram</button>
     <button class="icon-button" type="button" data-action="remove-search" data-id="${safe(item.id)}" aria-label="Удалить поиск ${safe(item.query)}">Удалить</button></div></li>`).join('');
-  return `${pageHead('Avito', actionButton('add-search', 'Сохранить поиск'))}
+  return `${pageHead('Avito', `<div class="head-actions">${actionButton('add-listing', 'Добавить по ссылке', 'secondary')}
+    ${actionButton('add-search', 'Сохранить поиск')}</div>`)}
+    ${purchasePanel()}
     <section class="panel market-panel"><h2>Демо-поиск</h2><form id="market-form" class="market-form">
     <label class="field">Товар<input name="query" type="search" value="${safe(marketSearch.query)}" placeholder="Например, New Balance" maxlength="100"></label>
     <label class="field">Регион<input name="region" value="${safe(marketSearch.region)}" placeholder="Вся Россия" maxlength="100"></label>
@@ -345,40 +388,65 @@ function avito() {
     <div class="market-bot">${botLink('Актуальные объявления в боте')}</div></section></div>`;
 }
 
+function purchasePanel() {
+  const rows = demo.purchases.map((item) => {
+    const source = avitoListingUrl(item.url);
+    return `<li class="record workflow-record">${productImage(item)}
+      <div><h3>${safe(item.name)}</h3><p>Закупка ${formatMoney(item.cost)} · Плановая прибыль ${formatMoney(itemEconomics(item, item.price).profit)}</p>
+        ${source ? `<a href="${safe(source)}" target="_blank" rel="noopener noreferrer">Открыть объявление</a>` : ''}</div>
+      <div class="record-actions"><button class="icon-button" type="button" data-action="purchase-edit" data-id="${safe(item.id)}" aria-label="Изменить закупку ${safe(item.name)}">Изменить</button>
+        <button class="button primary" type="button" data-action="purchase-receive" data-id="${safe(item.id)}" aria-label="Купил ${safe(item.name)}">Купил</button></div></li>`;
+  }).join('');
+  return `<section class="panel records-panel workflow-panel"><div class="section-head"><h2>К закупке</h2><span class="count">${demo.purchases.length}</span></div>
+    ${rows ? `<ul class="records">${rows}</ul>` : '<p>Сохрани объявление и рассчитай прибыль перед покупкой.</p>'}</section>`;
+}
+
+function availableListings() {
+  return [...demo.importedListings, ...demoListings];
+}
+
 function marketResults() {
-  const terms = marketSearch.query.toLocaleLowerCase('ru').split(/\s+/).filter(Boolean);
-  const region = marketSearch.region.toLocaleLowerCase('ru');
-  const listings = demoListings.filter((item) => {
-    const text = `${item.name} ${item.category}`.toLocaleLowerCase('ru');
-    return terms.every((term) => text.includes(term)) && (!marketSearch.cap || item.cost <= marketSearch.cap) &&
-      (!region || region === 'вся россия' || item.region.toLocaleLowerCase('ru').includes(region));
-  });
-  return `<div class="section-head"><h2>Примеры объявлений</h2><span class="count">${listings.length}</span></div>${listings.length ? `<ul class="records">
-    ${listings.map((item) => `<li class="record listing">${productImage(item)}<div><h3>${safe(item.name)}</h3><p>${item.region} · ${formatMoney(item.cost)}</p></div>
-    <button type="button" class="icon-button" data-action="offer-calc" data-id="${item.id}" aria-label="Рассчитать прибыль для ${safe(item.name)}">Рассчитать</button></li>`).join('')}
-    </ul>` : '<p>По этим параметрам примеров нет.</p>'}`;
+  const listings = availableListings().filter((item) => matchesSearch(item, marketSearch));
+  return `<div class="section-head"><h2>Объявления</h2><span class="count">${listings.length}</span></div>${listings.length ? `<ul class="records">
+    ${listings.map((item) => `<li class="record workflow-record">${productImage(item)}<div><h3>${safe(item.name)}</h3>
+    <p>${safe(item.region)} · ${formatMoney(item.cost)}${item.url ? '' : ' · Пример'}</p></div>
+    <div class="record-actions"><button type="button" class="icon-button" data-action="offer-calc" data-id="${safe(item.id)}" aria-label="Рассчитать прибыль для ${safe(item.name)}">Рассчитать</button>
+    <button type="button" class="button secondary" data-action="offer-buy" data-id="${safe(item.id)}" aria-label="В закупки ${safe(item.name)}">В закупки</button></div></li>`).join('')}
+    </ul>` : '<p>По этим параметрам объявлений нет.</p>'}`;
 }
 
 function finance() {
-  const sales = demo.products.filter((product) => product.status === 'sold');
-  const expenses = demo.expenses.reduce((sum, item) => sum + item.amount, 0);
+  const sales = knownSales();
+  const expenses = demo.expenses.reduce((sum, item) => sum + item.amount, 0) +
+    sales.reduce((sum, item) => sum + itemEconomics(item, item.soldFor).expenses, 0);
   return `${pageHead('Финансы', `<div class="head-actions">${actionButton('calculator', 'Калькулятор', 'secondary')}${actionButton('expense', 'Новый расход')}</div>`)}
     <dl class="kpis" aria-label="Показатели">
       ${metric('Выручка', formatMoney(revenue()))}${metric('Расходы', formatMoney(expenses))}
       ${metric('Прибыль', formatMoney(profit()), true)}</dl>
     <div class="split-layout finance-layout">${chart()}<section class="panel records-panel"><div class="section-head"><h2>Операции</h2></div><ul class="records">
       ${demo.expenses.map((expense, index) => `<li class="record" style="--i:${index % 8}"><div><h3>${safe(expense.title)}</h3><p>Расход</p></div><b>−${formatMoney(expense.amount)}</b></li>`).join('')}
-      ${sales.map((product) => `<li class="record"><div><h3>${safe(product.name)}</h3><p>Продажа</p></div><b class="positive">+${formatMoney(product.soldFor)}</b></li>`).join('')}
+      ${sales.map((product) => `<li class="record"><div><h3>${safe(product.name)}</h3><p>Продажа · прибыль ${formatMoney(itemEconomics(product, product.soldFor).profit)}</p></div><b class="positive">+${formatMoney(product.soldFor)}</b></li>`).join('')}
       <li class="record"><div><h3>Демо-продажа</h3></div><b class="positive">+${formatMoney(demoSales.at(-1))}</b></li></ul></section></div>`;
 }
 
 function analytics() {
-  const saleCount = 7 + demo.products.filter((product) => product.status === 'sold').length;
+  const sales = knownSales().filter((item) => analyticsPeriod === 'all' ||
+    (item.soldAt && daysBetween(item.soldAt) !== null && daysBetween(item.soldAt) < Number(analyticsPeriod)));
+  const total = sales.reduce((sum, item) => sum + Number(item.soldFor), 0);
+  const net = sales.reduce((sum, item) => sum + itemEconomics(item, item.soldFor).profit, 0);
   return `${pageHead('Аналитика')}
-    <dl class="kpis" aria-label="Показатели">${metric('Продажи', `${number.format(saleCount)} шт.`)}
-    ${metric('Средний чек', formatMoney(revenue() / saleCount))}${metric('Доля прибыли', `${number.format(Math.round(profit() / revenue() * 100))}%`, true)}</dl>
-    <div class="split-layout finance-layout">${chart()}<section class="panel feature-panel">
-      <h2>Аналитика MAX</h2><a class="button secondary" href="#plan">Посмотреть тарифы</a></section></div>`;
+    <div class="stock-filters" aria-label="Период аналитики">${[['all', 'За всё время'], ['7', '7 дней'], ['30', '30 дней']].map(([id, label]) =>
+      `<button class="filter" type="button" data-action="analytics-period" data-id="${id}" aria-pressed="${analyticsPeriod === id}">${label}</button>`).join('')}</div>
+    <dl class="kpis" aria-label="Показатели">${metric('Продажи', `${number.format(sales.length)} шт.`)}
+    ${metric('Средний чек', sales.length ? formatMoney(total / sales.length) : '—')}${metric('Прибыль по товарам', formatMoney(net), true)}</dl>
+    <div class="split-layout finance-layout">${analyticsGroups('По брендам', saleGroups(sales, 'brand', 'Без бренда'))}
+      ${analyticsGroups('По категориям', saleGroups(sales, 'category', 'Без категории'))}</div>`;
+}
+
+function analyticsGroups(title, groups) {
+  return `<section class="panel records-panel"><h2>${title}</h2>${groups.length ? `<ul class="records">
+    ${groups.map((item) => `<li class="record"><div><h3>${safe(item.label)}</h3><p>${item.count} шт. · ${formatMoney(item.revenue)} выручки${item.datedSales ? ` · ${Math.round(item.days / item.datedSales)} дн. до продажи` : ''}</p></div>
+      <b aria-label="Прибыль ${formatMoney(item.profit)}">${formatMoney(item.profit)}</b></li>`).join('')}</ul>` : '<p>В этом периоде пока нет записанных продаж.</p>'}</section>`;
 }
 
 function plan() {
@@ -431,8 +499,19 @@ function navigate() {
   }
 }
 
-function field(label, name, { type = 'text', placeholder = '', value = '', required = false, wide = false } = {}) {
-  const spec = type === 'number' ? 'min="1" max="100000000" step="1" inputmode="numeric"' : 'maxlength="100"';
+function dateInputValue(value) {
+  if (!value) return '';
+  const date = new Date(Number(value));
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
+}
+
+function field(label, name, { type = 'text', placeholder = '', value = '', required = false, wide = false, min = 1, max = 100000000, step = 1 } = {}) {
+  const spec = {
+    number: `min="${min}" max="${max}" step="${step}" inputmode="${step === 1 ? 'numeric' : 'decimal'}"`,
+    date: `max="${dateInputValue(Date.now())}"`,
+    url: 'maxlength="1000"',
+    text: 'maxlength="100"',
+  }[type] || '';
   return `<label class="field${wide ? ' wide' : ''}">${label}<input name="${name}" type="${type}" value="${safe(value)}" placeholder="${placeholder}" ${spec} ${required ? 'required' : ''}></label>`;
 }
 
@@ -465,8 +544,58 @@ function openSettings() {
     <button class="button secondary settings-option" type="button" data-action="settings-themes">
       <span>Оформление</span><small>${safe(palette)}</small>
     </button>
+    <button class="button secondary settings-option" type="button" data-action="notifications">
+      <span>Уведомления Avito</span><small>${notificationModes.find(([id]) => id === demo.notifications)[1]}</small>
+    </button>
     <a class="button secondary settings-option" href="#plan" data-close-modal>Подписка и тарифы</a>
   </div>`);
+}
+
+function notificationsSettings() {
+  const mode = demo.notifications;
+  const alerts = demo.alerts.slice(0, 10).map((alert) => `<li class="record"><div><h3>${safe(alert.title)}</h3>
+    <p>${safe(alert.detail)} · ${formatDay(alert.at)}</p></div></li>`).join('');
+  openModal('Уведомления Avito', `<div class="settings-options">
+    <div class="stock-filters" aria-label="Частота уведомлений">${notificationModes.map(([id, label]) =>
+      `<button class="filter" type="button" data-action="notification-mode" data-id="${id}" aria-pressed="${mode === id}">${label}</button>`).join('')}</div>
+    <p class="result-count">Демо-проверка сравнивает сохранённые запросы с объявлениями в Mini App. Фоновые уведомления Telegram требуют подключения бота.</p>
+    <button class="button secondary" type="button" data-action="preview-alerts" ${mode === 'off' ? 'disabled' : ''}>Проверить сохранённые поиски</button>
+    ${alerts ? `<ul class="records" aria-label="История уведомлений">${alerts}</ul>` : '<p class="result-count">Уведомлений пока нет.</p>'}
+    ${mode === 'off' ? telegramDraft('/miniapp_watch_off', 'Выключить все в Telegram') :
+      '<p class="result-count">Передай нужный запрос через кнопку Telegram рядом с сохранённым поиском.</p>'}
+    <button class="button secondary" type="button" data-action="settings">К настройкам</button>
+  </div>`);
+}
+
+function telegramSearchSettings(item) {
+  const config = JSON.stringify({ id: item.id, query: item.query, region: item.region, cap: item.cap || 0, mode: demo.notifications });
+  openModal('Поиск в Telegram', `<div class="settings-options">
+    <p class="result-count">${safe(item.query)} · ${notificationModes.find(([id]) => id === demo.notifications)[1]}</p>
+    <p class="result-count">В Telegram откроется черновик команды. Чтобы применить настройку, отправь его боту после подключения уведомлений.</p>
+    ${telegramDraft(`/miniapp_watch ${config}`, 'Открыть черновик в Telegram')}
+  </div>`);
+}
+
+function checkDemoAlerts() {
+  if (demo.notifications === 'off') return;
+  const found = [];
+  for (const search of demo.searches) {
+    const seen = new Set(Array.isArray(search.notified) ? search.notified : []);
+    for (const item of availableListings()) {
+      if (!seen.has(item.id) && matchesSearch(item, search)) {
+        seen.add(item.id);
+        found.push({ title: item.name, detail: `${search.query} · ${formatMoney(item.cost)}`, at: Date.now() });
+      }
+    }
+    search.notified = [...seen];
+  }
+  const newAlerts = demo.notifications === 'digest' && found.length
+    ? [{ title: `Подборка · ${found.length} совпадений`, detail: [...new Set(found.map((item) => item.title))].join(', '), at: Date.now() }]
+    : found;
+  demo.alerts = [...newAlerts, ...demo.alerts].slice(0, 100);
+  persist();
+  notificationsSettings();
+  notify(found.length ? `Новые совпадения: ${found.length}` : 'Новых совпадений нет');
 }
 
 function openThemes(fromSettings = false) {
@@ -482,7 +611,7 @@ function openCalculator(item) {
   const input = (label, name, value, max, placeholder) => `<label class="field">${label}<input name="${name}" type="number" min="0" max="${max}" step="any" inputmode="decimal" value="${value ?? ''}" placeholder="${placeholder}"></label>`;
   openModal('Калькулятор прибыли', `<form class="form-grid" id="profit-calculator">
     ${input('Закупка, ₽', 'cost', item?.cost, 100000000, '4 800')}${input('Продажа, ₽', 'price', item?.price || undefined, 100000000, '7 900')}
-    ${input('Доставка и прочее, ₽', 'extra', 0, 100000000, '0')}${input('Комиссия, %', 'fee', 0, 99.99, '0')}
+    ${input('Доставка и прочее, ₽', 'extra', Number(item?.delivery || 0) + Number(item?.packing || 0), 100000000, '0')}${input('Комиссия, %', 'fee', item?.fee ?? 0, 99.99, '0')}
     <div class="calc-result field wide" id="calc-result" aria-live="polite"></div></form>`);
   updateCalculator();
 }
@@ -491,12 +620,9 @@ function updateCalculator() {
   const form = modal.querySelector('#profit-calculator');
   const { cost, price, extra, fee } = form.elements;
   const valid = [cost, price, extra, fee].every((input) => input.validity.valid);
-  const invested = Number(cost.value) + Number(extra.value);
-  const rate = Number(fee.value) / 100;
-  const margin = Number(price.value) * (1 - rate) - invested;
-  const breakEven = Math.ceil(invested / (1 - rate));
-  modal.querySelector('#calc-result').innerHTML = `<span>Ожидаемая прибыль</span><strong>${valid && cost.value && price.value ? formatMoney(margin) : '—'}</strong>
-    <span>Цена без убытка ${valid && cost.value ? formatMoney(breakEven) : '—'}</span>`;
+  const figures = itemEconomics({ cost: cost.value, delivery: extra.value, fee: fee.value }, Number(price.value));
+  modal.querySelector('#calc-result').innerHTML = `<span>Ожидаемая прибыль</span><strong>${valid && cost.value && price.value ? formatMoney(figures.profit) : '—'}</strong>
+    <span>Цена без убытка ${valid && cost.value ? formatMoney(figures.breakEven) : '—'}</span>`;
 }
 
 function refreshCommands(query = '') {
@@ -569,12 +695,54 @@ function form(type, body, label) {
   return `<form class="form-grid" data-form="${type}">${body}<div class="form-footer"><button type="button" data-action="close" class="button secondary">Отмена</button><button type="submit" class="button primary">${label}</button></div></form>`;
 }
 
-function addProduct() {
-  openModal('Добавить товар', form('product',
-    field('Название', 'name', { placeholder: 'Nike Tech Fleece', required: true, wide: true }) +
-    field('Бренд', 'brand', { placeholder: 'Nike' }) + field('Категория', 'category', { placeholder: 'Худи' }) +
-    field('Размер', 'size', { placeholder: 'L' }) + field('Состояние', 'condition', { placeholder: 'Отличное' }) +
-    field('Закупка, ₽', 'cost', { type: 'number', required: true }) + field('План продажи, ₽', 'price', { type: 'number' }), 'Сохранить товар'));
+function productFields(item, { dates = false, saleRequired = false } = {}) {
+  return field('Название', 'name', { value: item.name, placeholder: 'Nike Tech Fleece', required: true, wide: true }) +
+    field('Бренд', 'brand', { value: item.brand, placeholder: 'Nike' }) +
+    field('Категория', 'category', { value: item.category, placeholder: 'Худи' }) +
+    field('Размер', 'size', { value: item.size, placeholder: 'L' }) +
+    field('Состояние', 'condition', { value: item.condition, placeholder: 'Отличное' }) +
+    field('Закупка, ₽', 'cost', { type: 'number', value: item.cost, required: true }) +
+    field('План продажи, ₽', 'price', { type: 'number', value: item.price || '', required: saleRequired }) +
+    expenseFields(item) + (dates ? field('Дата закупки', 'purchasedAt', { type: 'date', value: dateInputValue(item.purchasedAt) }) : '');
+}
+
+function expenseFields(item) {
+  return field('Доставка, ₽', 'delivery', { type: 'number', min: 0, step: 0.01, value: item.delivery ?? 0 }) +
+    field('Упаковка, ₽', 'packing', { type: 'number', min: 0, step: 0.01, value: item.packing ?? 0 }) +
+    field('Комиссия, %', 'fee', { type: 'number', min: 0, max: 99.99, step: 0.01, value: item.fee ?? 0 });
+}
+
+function addProduct(item) {
+  const draft = item || { purchasedAt: Date.now() };
+  openModal(item ? 'Изменить товар' : 'Добавить товар', form('product',
+    `<input type="hidden" name="id" value="${safe(item?.id)}">` + productFields(draft, { dates: true }), 'Сохранить товар'));
+}
+
+function openPurchase(item = {}, mode = 'manual') {
+  const listingId = mode === 'offer' ? item.id : item.listingId;
+  const id = mode === 'edit' ? item.id : '';
+  openModal(mode === 'edit' ? 'Изменить закупку' : 'В закупки', form('purchase',
+    `<input type="hidden" name="id" value="${safe(id)}"><input type="hidden" name="listingId" value="${safe(listingId)}">` +
+    field('Ссылка Avito', 'url', { type: 'url', value: item.url, required: mode === 'manual', wide: true }) +
+    field('Регион', 'region', { value: item.region, placeholder: 'Вся Россия', wide: true }) +
+    productFields(item, { saleRequired: true }) +
+    field('Хочу заработать, ₽', 'targetProfit', { type: 'number', min: 0, value: item.targetProfit ?? 0, wide: true }) +
+    '<div class="calc-result field wide" id="purchase-result" aria-live="polite"></div>', 'Сохранить закупку'));
+  updatePurchaseEstimate();
+}
+
+function updatePurchaseEstimate() {
+  const element = modal.querySelector('[data-form="purchase"]');
+  const fields = readFields(element);
+  const price = Number(fields.price);
+  const result = modal.querySelector('#purchase-result');
+  if (!price || ['price', 'cost', 'delivery', 'packing', 'fee', 'targetProfit'].some((key) => !element.elements[key].validity.valid)) {
+    result.textContent = 'Укажи закупку и цену продажи для расчёта.';
+    return;
+  }
+  const figures = itemEconomics(fields, price);
+  result.innerHTML = `<span>Плановая прибыль</span><strong>${formatMoney(figures.profit)}</strong>
+    <span>${figures.maxCost >= 0 ? `Предельная закупка для цели ${formatMoney(figures.maxCost)}` : 'Цель недостижима при этой цене продажи'}</span>`;
 }
 
 function showProduct(product, origin) {
@@ -585,8 +753,46 @@ function showProduct(product, origin) {
     <div class="detail-heading"><span class="item-state">${sold ? 'Продан' : 'В наличии'}</span>${details ? `<p>${safe(details)}</p>` : ''}</div>
     <dl class="detail-values"><div><dt>Закупка</dt><dd>${formatMoney(product.cost)}</dd></div>
     <div><dt>${sold ? 'Цена продажи' : 'План продажи'}</dt><dd>${price}</dd></div>
+    ${product.price ? `<div><dt>Плановая прибыль</dt><dd>${formatMoney(product.plannedProfit ?? itemEconomics(product, product.price).profit)}</dd></div>` : ''}
+    ${sold ? `<div><dt>Фактическая прибыль</dt><dd>${formatMoney(itemEconomics(product, product.soldFor).profit)}</dd></div>` : ''}
+    ${product.purchasedAt ? `<div><dt>Дата закупки</dt><dd>${formatDay(product.purchasedAt)}</dd></div>` : ''}
+    ${product.soldAt ? `<div><dt>Дата продажи</dt><dd>${formatDay(product.soldAt)}</dd></div>` : ''}
+    ${product.delivery ? `<div><dt>Доставка</dt><dd>${formatMoney(product.delivery)}</dd></div>` : ''}
+    ${product.packing ? `<div><dt>Упаковка</dt><dd>${formatMoney(product.packing)}</dd></div>` : ''}
+    ${product.fee ? `<div><dt>Комиссия</dt><dd>${number.format(product.fee)}%</dd></div>` : ''}
     ${product.condition ? `<div><dt>Состояние</dt><dd>${safe(product.condition)}</dd></div>` : ''}</dl>
-    ${!sold ? `<div class="form-footer"><button class="button secondary" type="button" data-action="product-calc" data-id="${safe(product.id)}">Рассчитать прибыль</button><button class="button primary" type="button" data-action="sell" data-id="${safe(product.id)}">Отметить продажу</button></div>` : ''}</div>`, origin);
+    ${avitoListingUrl(product.url) ? `<a href="${safe(avitoListingUrl(product.url))}" target="_blank" rel="noopener noreferrer">Открыть объявление</a>` : ''}
+    ${!sold ? `<div class="form-footer"><button class="button secondary" type="button" data-action="product-edit" data-id="${safe(product.id)}">Изменить</button><button class="button secondary" type="button" data-action="product-calc" data-id="${safe(product.id)}">Рассчитать прибыль</button><button class="button primary" type="button" data-action="sell" data-id="${safe(product.id)}">Отметить продажу</button></div>` : ''}</div>`, origin);
+}
+
+function readFields(element) {
+  return Object.fromEntries([...new FormData(element)].map(([key, value]) => [key, String(value).trim()]));
+}
+
+function numericFields(fields, names) {
+  return Object.fromEntries(names.map((name) => [name, Number(fields[name]) || 0]));
+}
+
+function savePurchase(fields, element) {
+  if (!fields.name) { element.elements.name.focus(); return false; }
+  const source = avitoListingUrl(fields.url);
+  if (fields.url && !source) {
+    element.elements.url.setCustomValidity('Вставь ссылку на объявление Avito.');
+    element.elements.url.reportValidity();
+    return false;
+  }
+  const existing = demo.purchases.find((item) => item.id === fields.id);
+  const listing = availableListings().find((item) => source ? item.url === source : item.id === fields.listingId);
+  const listingId = listing?.id || (source ? makeID() : '');
+  const duplicate = [...demo.purchases, ...demo.products].some((item) => item.id !== fields.id &&
+    ((source && item.url === source) || (listingId && item.listingId === listingId)));
+  if (duplicate) { notify('Объявление уже в закупках или на складе'); return false; }
+  const item = { ...fields, ...numericFields(fields, ['cost', 'price', 'delivery', 'packing', 'fee', 'targetProfit']),
+    id: existing?.id || makeID(), listingId, url: source, photo: listing?.photo || existing?.photo };
+  if (existing) Object.assign(existing, item);
+  else demo.purchases.unshift(item);
+  if (source && !listing) demo.importedListings.unshift({ ...item, id: listingId });
+  return true;
 }
 
 function saveForm(event) {
@@ -598,20 +804,31 @@ function saveForm(event) {
   const type = element.dataset.form;
   if (!type) return;
   event.preventDefault();
-  const fields = Object.fromEntries([...new FormData(element)].map(([key, value]) => [key, String(value).trim()]));
+  const fields = readFields(element);
   let message;
   if (type === 'product') {
     if (!fields.name) { element.elements.name.focus(); return; }
-    demo.products = [{ ...fields, id: makeID(), cost: Number(fields.cost), price: Number(fields.price), status: 'stock' }, ...demo.products];
+    const existing = demo.products.find((item) => item.id === fields.id);
+    if (existing && existing.status !== 'stock') return;
+    const item = { ...fields, ...numericFields(fields, ['cost', 'price', 'delivery', 'packing', 'fee']),
+      id: existing?.id || makeID(), purchasedAt: fields.purchasedAt ? new Date(`${fields.purchasedAt}T00:00:00`).getTime() : null,
+      status: 'stock' };
+    if (existing) Object.assign(existing, item);
+    else demo.products.unshift(item);
     warehouseQuery = '';
     warehouseStatus = 'all';
-    message = 'Товар добавлен на демо-склад';
+    message = existing ? 'Товар обновлён' : 'Товар добавлен на склад';
   } else if (type === 'sale') {
     const product = demo.products.find((item) => item.id === fields.id);
     if (!product || product.status !== 'stock') return;
-    product.status = 'sold';
-    product.soldFor = Number(fields.amount);
+    const plannedProfit = product.price ? itemEconomics(product, product.price).profit : null;
+    Object.assign(product, numericFields(fields, ['delivery', 'packing', 'fee']), {
+      plannedProfit, status: 'sold', soldFor: Number(fields.amount), soldAt: Date.now(),
+    });
     message = 'Продажа записана';
+  } else if (type === 'purchase') {
+    if (!savePurchase(fields, element)) return;
+    message = 'Закупка сохранена';
   } else if (type === 'search') {
     if (!fields.query) { element.elements.query.focus(); return; }
     demo.searches.unshift({ id: makeID(), query: fields.query, region: fields.region || 'Вся Россия', cap: Number(fields.cap) });
@@ -636,6 +853,18 @@ function changePeriod(action, button) {
   page.querySelector(`[data-action="${action}"]`)?.focus({ preventScroll: true });
 }
 
+function receivePurchase(id) {
+  const item = demo.purchases.find((entry) => entry.id === id);
+  if (!item) return;
+  demo.products.unshift({ ...item, status: 'stock', purchasedAt: Date.now() });
+  demo.purchases = demo.purchases.filter((entry) => entry.id !== id);
+  persist();
+  warehouseQuery = '';
+  warehouseStatus = 'stock';
+  location.hash = 'warehouse';
+  notify('Товар добавлен на склад');
+}
+
 function handleAction(event) {
   const button = event.target.closest('button[data-action]');
   if (!button) return;
@@ -643,13 +872,32 @@ function handleAction(event) {
   if (action === 'add') addProduct();
   else if (action === 'commands') openCommands();
   else if (action === 'settings') openSettings();
+  else if (action === 'notifications') notificationsSettings();
+  else if (action === 'telegram-alert') {
+    const item = demo.searches.find((search) => search.id === id);
+    if (item) telegramSearchSettings(item);
+  }
+  else if (action === 'notification-mode' && notificationModes.some(([mode]) => mode === id)) {
+    demo.notifications = id;
+    persist();
+    notificationsSettings();
+    modal.querySelector(`[data-action="notification-mode"][data-id="${id}"]`)?.focus();
+  } else if (action === 'preview-alerts') checkDemoAlerts();
   else if (action === 'themes' || action === 'settings-themes') openThemes(action === 'settings-themes');
   else if (action === 'theme') {
     setTheme(id);
     modal.querySelectorAll('.palette-option').forEach((item) => item.setAttribute('aria-pressed', String(item === button)));
   } else if (action === 'calculator') openCalculator();
+  else if (action === 'add-listing') openPurchase();
+  else if (action === 'offer-buy') {
+    const item = availableListings().find((entry) => entry.id === id);
+    if (item) openPurchase(item, 'offer');
+  } else if (action === 'purchase-edit') {
+    const item = demo.purchases.find((entry) => entry.id === id);
+    if (item) openPurchase(item, 'edit');
+  } else if (action === 'purchase-receive') receivePurchase(id);
   else if (action === 'offer-calc' || action === 'product-calc') {
-    const items = action === 'offer-calc' ? demoListings : demo.products;
+    const items = action === 'offer-calc' ? availableListings() : demo.products;
     const item = items.find((entry) => entry.id === id);
     if (item) openCalculator(item);
   } else if (action === 'run-search') {
@@ -673,18 +921,24 @@ function handleAction(event) {
       filter.setAttribute('aria-pressed', String(filter === button));
     });
     refreshWarehouse();
+  } else if (action === 'analytics-period') {
+    analyticsPeriod = id;
+    page.querySelector('.page-content').innerHTML = analytics();
+    page.querySelector(`[data-action="analytics-period"][aria-pressed="true"]`)?.focus({ preventScroll: true });
   } else if (action === 'chart-week' || action === 'chart-month') changePeriod(action, button);
   else if (action === 'chart-value') {
     const pressed = button.getAttribute('aria-pressed') === 'true';
     button.parentElement.querySelectorAll('button').forEach((item) => item.setAttribute('aria-pressed', String(!pressed && item === button)));
   }
   else if (action === 'close') modal.close();
-  else if (action === 'product' || action === 'sell') {
+  else if (action === 'product' || action === 'product-edit' || action === 'sell') {
     const product = demo.products.find((item) => item.id === id);
     if (!product) return;
     if (action === 'product') showProduct(product, button.querySelector('.product-img'));
-    else openModal('Отметить продажу', form('sale', `<input type="hidden" name="id" value="${safe(id)}">` +
-      field('Цена продажи, ₽', 'amount', { type: 'number', required: true, wide: true }), 'Записать продажу'));
+    else if (action === 'product-edit' && product.status === 'stock') addProduct(product);
+    else if (action === 'sell' && product.status === 'stock') openModal('Отметить продажу', form('sale', `<input type="hidden" name="id" value="${safe(id)}">` +
+      field('Цена продажи, ₽', 'amount', { type: 'number', value: product.price || '', required: true, wide: true }) +
+      expenseFields(product), 'Записать продажу'));
   } else if (action === 'add-search') {
     openModal('Новый поиск', form('search', field('Запрос', 'query', { placeholder: 'Nike Tech Fleece', value: marketSearch.query, required: true, wide: true }) +
       field('Регион', 'region', { placeholder: 'Вся Россия', value: marketSearch.region }) + field('Цена до, ₽', 'cap', { type: 'number', value: marketSearch.cap || '' }), 'Сохранить поиск'));
@@ -700,6 +954,7 @@ function handleAction(event) {
 }
 
 restoreTheme();
+if (!Array.isArray(saved.products)) persist();
 makeNav();
 render(true);
 window.addEventListener('hashchange', navigate);
@@ -714,6 +969,10 @@ modal.addEventListener('submit', saveForm);
 modal.addEventListener('input', (event) => {
   if (event.target.id === 'command-query') refreshCommands(event.target.value);
   if (event.target.form?.id === 'profit-calculator') updateCalculator();
+  if (event.target.form?.dataset.form === 'purchase') {
+    if (event.target.name === 'url') event.target.setCustomValidity('');
+    updatePurchaseEstimate();
+  }
 });
 modal.addEventListener('click', (event) => {
   if (event.target.closest('a.command-option, a[data-close-modal]')) modal.close();
@@ -721,6 +980,11 @@ modal.addEventListener('click', (event) => {
 page.addEventListener('input', (event) => {
   if (event.target.id !== 'warehouse-search') return;
   warehouseQuery = event.target.value;
+  refreshWarehouse();
+});
+page.addEventListener('change', (event) => {
+  if (event.target.id !== 'warehouse-sort') return;
+  warehouseSort = event.target.value;
   refreshWarehouse();
 });
 page.addEventListener('submit', (event) => {
