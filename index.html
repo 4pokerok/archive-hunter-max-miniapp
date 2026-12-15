@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="ru" data-theme="ember">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#280905">
+  <meta name="description" content="Archive Hunter Max — кабинет для учёта товаров, продаж и поиска на Avito.">
+  <title>Archive Hunter Max — Обзор</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700;800;900&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="preload" href="assets/fonts/sofia-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="fonts.css">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="palettes.css">
+  <link rel="stylesheet" href="motion.css">
+  <link rel="stylesheet" href="glass.css?v=liquid-outline">
+  <script defer src="profit-wave.js"></script>
+  <script defer src="glass.js?v=liquid-outline"></script>
+  <script defer src="app.js?v=liquid-outline"></script>
+</head>
+<body>
+  <a class="skip-link" href="#content">К содержимому</a>
+  <aside class="rail" aria-label="Разделы Archive Hunter">
+    <a class="brand" href="#overview" aria-label="Archive Hunter Max, обзор"><span class="brand-mark" aria-hidden="true"></span><span class="brand-name">Archive Hunter<small>MAX</small></span></a>
+    <nav id="desktop-nav" class="desktop-nav" aria-label="Основное меню"></nav>
+    <div class="rail-footer">
+      <a class="rail-link" href="#plan">Тарифы <small>FREE</small></a>
+      <a class="rail-link" href="https://t.me/ArchiveHunter_Astrakhan_bot" target="_blank" rel="noopener noreferrer">Открыть бота</a>
+    </div>
+  </aside>
+  <div class="workspace">
+    <header class="topbar">
+      <a class="brand mobile-brand" href="#overview" aria-label="Archive Hunter Max, обзор"><span class="brand-mark" aria-hidden="true"></span><span class="brand-name">Archive Hunter</span></a>
+      <div class="top-actions">
+        <button class="top-search" type="button" data-action="commands" aria-label="Быстрый поиск" aria-keyshortcuts="Meta+K Control+K">Поиск<kbd aria-hidden="true">⌘ K</kbd></button>
+        <button class="theme-button" type="button" data-action="themes" aria-label="Палитра" title="Палитра">Цвет</button>
+        <a class="account" href="#plan" aria-label="Тариф FREE">FREE</a>
+      </div>
+    </header>
+    <main id="content" class="page" tabindex="-1"></main>
+  </div>
+  <nav id="mobile-nav" class="mobile-nav" aria-label="Основное меню"></nav>
+  <svg class="glass-optics" width="0" height="0" aria-hidden="true" focusable="false">
+    <defs>
+      <filter id="nav-refraction" x="0%" y="0%" width="100%" height="100%" color-interpolation-filters="sRGB">
+        <feImage id="nav-refraction-field" width="100%" height="100%" preserveAspectRatio="none" result="field"/>
+        <feDisplacementMap id="nav-refraction-strength" in="SourceGraphic" in2="field" scale="20" xChannelSelector="R" yChannelSelector="G"/>
+      </filter>
+      <linearGradient id="nav-liquid-rim" x1="10%" y1="0%" x2="76%" y2="100%">
+        <stop stop-color="#fff5ed" stop-opacity=".76"/>
+        <stop offset=".40" stop-color="#fff" stop-opacity=".16"/>
+        <stop offset=".76" stop-color="#fff" stop-opacity=".25"/>
+        <stop offset="1" stop-color="#fff5ed" stop-opacity=".51"/>
+      </linearGradient>
+    </defs>
+  </svg>
+  <dialog id="modal" aria-labelledby="modal-title"></dialog>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+</body>
+</html>

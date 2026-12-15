@@ -1,0 +1,57 @@
+.page { view-transition-name: page; }
+:root { view-transition-name: none; }
+::view-transition { pointer-events: none; }
+::view-transition-group(page) { animation-duration: 440ms; }
+::view-transition-old(page) { mix-blend-mode: normal; animation: page-out 210ms ease both; }
+::view-transition-new(page) { mix-blend-mode: normal; animation: page-in 440ms var(--ease) both; }
+@keyframes page-out { to { opacity: 0; transform: translateY(-7px); } }
+@keyframes page-in { from { clip-path: inset(0 0 100%); } to { clip-path: inset(0); } }
+
+.entering .page-title { animation: text-in 560ms var(--ease) both; }
+.entering .page-head > .button { animation: section-in 520ms 100ms var(--ease) both; }
+.entering .balance-card::before { animation: light-in 1100ms var(--ease) both; }
+.entering .balance-amount { animation: text-in 660ms 80ms var(--ease) both; }
+.entering .quick-action { animation: section-in 540ms calc(120ms + var(--step, 0) * 44ms) var(--ease) both; }
+.quick-action:nth-child(2) { --step: 1; }
+.quick-action:nth-child(3) { --step: 2; }
+.quick-action:nth-child(4) { --step: 3; }
+@keyframes light-in { from { opacity: .48; transform: translateX(12%) rotate(9deg) scale(1.05); } to { opacity: 1; transform: none; } }
+@keyframes text-in {
+  from { opacity: 0; transform: translateY(15px); clip-path: inset(24% -5% -12%); }
+  to { opacity: 1; transform: none; clip-path: inset(-8% -5% -12%); }
+}
+@keyframes section-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+.entering > :is(.kpis, .warehouse-tools, .split-layout, .plans, .dashboard) { animation: section-in 520ms 80ms var(--ease) both; }
+.entering .product-card:nth-child(-n + 8), .entering .record:nth-child(-n + 8) { animation: section-in 510ms calc(135ms + var(--i, 0) * 45ms) var(--ease) both; }
+.entering .plan-card { animation: section-in 530ms calc(120ms + var(--i, 0) * 65ms) var(--ease) both; }
+.plan-card:nth-child(2) { --i: 1; }
+.plan-card:nth-child(3) { --i: 2; }
+.chart-bar { animation: bar-in 580ms calc(var(--i) * 28ms) var(--ease) both; }
+.chart-col[aria-pressed="true"] .chart-value { animation: tooltip-in 270ms var(--ease) both; }
+@keyframes bar-in { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@keyframes tooltip-in { from { opacity: 0; translate: 0 4px; } to { opacity: 1; translate: 0 0; } }
+.plot-total strong { animation: section-in 450ms var(--ease) both; }
+
+dialog[open]:not(.product-dialog) { animation: dialog-in 330ms var(--ease) both; }
+dialog[open]::backdrop { animation: backdrop-in 320ms ease both; }
+.product-dialog[open]:not(.transferring) { animation: drawer-in 380ms var(--ease) both; }
+.product-dialog.transferring .dialog-head, .product-dialog.transferring .detail-body { animation: section-in 430ms 105ms var(--ease) both; }
+@keyframes dialog-in { from { opacity: 0; transform: translateY(12px) scale(.985); } to { opacity: 1; transform: none; } }
+@keyframes drawer-in { from { opacity: .6; transform: translateX(34px); } to { opacity: 1; transform: none; } }
+@keyframes backdrop-in { from { background: transparent; } }
+.shared-photo { position: fixed; z-index: 1; aspect-ratio: auto; pointer-events: none; border-radius: 7px; }
+.is-transferring { visibility: hidden; }
+.toast:not([hidden]) { animation: dialog-in 310ms var(--ease) both; }
+.command-dialog[open] .command-group { animation: section-in 325ms var(--ease) both; }
+.command-dialog[open] .command-group:nth-child(2) { animation-delay: 45ms; }
+.command-dialog[open] .command-group:nth-child(3) { animation-delay: 85ms; }
+
+@media (max-width: 560px) {
+  @keyframes drawer-in { from { opacity: .6; transform: translateY(30px); } to { opacity: 1; transform: none; } }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
