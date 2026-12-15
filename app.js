@@ -96,7 +96,6 @@ function profit() {
 
 const botURL = 'https://t.me/ArchiveHunter_Astrakhan_bot';
 const navigation = [...document.querySelectorAll('#desktop-nav, #mobile-nav')];
-let syncMobileNav;
 const warehouseFilters = [['all', 'Все товары'], ['stock', 'В наличии'], ['sold', 'Проданы']];
 const navSymbols = {
   overview: '<path d="M2.8 11.3 11 4a1.5 1.5 0 0 1 2 0l8.2 7.3" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M5.2 12.2 12 6.3l6.8 5.9v6.9a1.6 1.6 0 0 1-1.6 1.6H14v-5.3h-4v5.3H6.8a1.6 1.6 0 0 1-1.6-1.6z" fill="currentColor"/>',
@@ -121,11 +120,10 @@ function makeNav() {
       `<svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${navSymbols[id]}</svg>`;
     return `<a class="nav-link" href="#${id}" aria-label="${label}" title="${label}" draggable="false">${symbol}</a>`;
   }).join('');
-  const lens = typeof mountNavLens === 'function' ? mountNavLens(mobile, reducedMotion) : undefined;
-  syncMobileNav = enableNavDrag(mobile, lens);
+  enableNavDrag(mobile);
 }
 
-function enableNavDrag(nav, lens) {
+function enableNavDrag(nav) {
   const links = [...nav.querySelectorAll('a')];
   const last = links.length - 1;
   let gesture;
@@ -143,7 +141,6 @@ function enableNavDrag(nav, lens) {
   function select(index) {
     nav.style.setProperty('--current', index);
     nav.classList.add('has-current');
-    lens?.settle(index);
     location.hash = links[index].hash;
   }
 
@@ -161,7 +158,6 @@ function enableNavDrag(nav, lens) {
     gesture = { id: event.pointerId, x: event.clientX, y: event.clientY, firstCenter, spacing, dragging: false };
     const capture = event.target.closest('a') || nav;
     capture.setPointerCapture(event.pointerId);
-    lens?.press();
   });
 
   nav.addEventListener('pointermove', (event) => {
@@ -173,7 +169,6 @@ function enableNavDrag(nav, lens) {
     }
     const position = positionAt(event.clientX);
     nav.style.setProperty('--drag-position', position);
-    lens?.follow(position);
     links.forEach((link, index) => link.toggleAttribute('data-preview', index === Math.round(position)));
   });
 
@@ -186,12 +181,7 @@ function enableNavDrag(nav, lens) {
     nav.classList.remove('is-dragging');
     nav.style.removeProperty('--drag-position');
     links.forEach((link) => link.removeAttribute('data-preview'));
-    if (position === null) {
-      lens?.settle(links.findIndex((link) => link.hash === `#${route()}`));
-      return;
-    }
-    lens?.follow(position);
-    select(Math.round(position));
+    if (position !== null) select(Math.round(position));
   }
 
   nav.addEventListener('pointerup', (event) => finish(event, true));
@@ -208,10 +198,6 @@ function enableNavDrag(nav, lens) {
     event.preventDefault();
     select(links.indexOf(link));
   });
-
-  return (index) => {
-    if (!gesture) lens?.settle(index);
-  };
 }
 
 function updateNavigation(id) {
@@ -227,7 +213,6 @@ function updateNavigation(id) {
     });
     nav.classList.toggle('has-current', currentIndex !== -1);
     if (currentIndex !== -1) nav.style.setProperty('--current', currentIndex);
-    if (nav.id === 'mobile-nav') syncMobileNav(currentIndex);
   });
   const planLink = document.querySelector('.rail-link[href="#plan"]');
   if (id === 'plan') planLink.setAttribute('aria-current', 'page');
