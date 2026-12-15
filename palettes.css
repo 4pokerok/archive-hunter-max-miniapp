@@ -169,11 +169,10 @@ h2 { font: 670 clamp(19px, 2.2vw, 29px)/1.14 'Golos Text', system-ui, sans-serif
 .desktop-nav .nav-link[aria-current="page"] { color: var(--ink); }
 .desktop-nav .nav-link:hover:not([aria-current]), .rail-link:hover, .rail-link[aria-current="page"] { background: var(--blue-pale); }
 .topbar { background: color-mix(in srgb, var(--canvas) 86%, transparent); }
-.button, .icon-button, .account, .top-search, .filter, .search-field, .field input, .toast { border-radius: 13px; }
+.button, .icon-button, .top-search, .filter, .search-field, .field input, .toast { border-radius: 13px; }
 .icon-button:hover, .button.secondary:hover, .filter:hover { border-color: var(--blue); }
 .button.primary:hover { background: color-mix(in srgb, var(--blue) 78%, var(--surface)); }
 .button.secondary:focus-visible { outline-color: var(--blue); }
-.account:hover { background: var(--blue-pale); }
 .panel, .plan-card, .plot, .empty { border: 1px solid var(--line); border-radius: 24px; background: var(--glass); }
 .feature-panel, .plan-max { background: var(--panel-tint); }
 .plot { background: var(--plot-base); }
@@ -252,7 +251,9 @@ dialog { border-radius: 26px; }
 .record.listing > .product-img { width: 43px; aspect-ratio: 1; border-radius: 10px; }
 .calc-result { padding: 16px; background: var(--panel-tint); border: 1px solid var(--line); border-radius: 16px; }
 .calc-result strong { color: var(--lime); padding-block: 4px; }
-.palette-options { display: grid; gap: 8px; }
+.palette-options, .settings-options { display: grid; gap: 8px; }
+.settings-option { justify-content: space-between; min-height: 48px; text-align: left; white-space: normal; }
+.settings-option small { color: var(--muted); font-size: .82rem; text-align: right; }
 .palette-option { display: grid; grid-template-columns: 66px 1fr; gap: 12px; align-items: center; text-align: left; padding: 8px; color: var(--ink); background: var(--deep); border: 1px solid var(--line); border-radius: 15px; }
 .palette-option:hover, .palette-option[aria-pressed="true"] { border-color: var(--blue); }
 .palette-swatch { display: grid; place-items: end stretch; grid-template-columns: repeat(3, 1fr); gap: 2px; padding: 6px; height: 45px; border-radius: 9px; background: var(--swatch); }
@@ -278,8 +279,6 @@ dialog { border-radius: 26px; }
 }
 @media (max-width: 560px) {
   .page { padding-top: 17px; }
-  .top-actions .theme-button { min-height: 34px; }
-  .top-actions .account { background: var(--blue-pale); }
   .dashboard-head { margin-bottom: 12px; }
   .dashboard-head .button { min-height: 37px; padding-inline: 9px; font-size: .79rem; }
   .balance-card { gap: 13px; border-radius: 23px; }
@@ -295,9 +294,8 @@ dialog { border-radius: 26px; }
 }
 .topbar { justify-content: flex-end; }
 .balance-card h2 { color: var(--balance-fine); font-size: 1.03rem; font-weight: 570; letter-spacing: -.015em; }
-.theme-button { min-height: 40px; padding: 0 10px; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 13px; font-size: .83rem; }
-.theme-button:hover { border-color: var(--blue); background: var(--blue-pale); }
 .icon-button, .record .icon-button { width: auto; height: auto; min-height: 36px; padding: 0 8px; font-size: .8rem; }
+.top-actions .settings-button { min-width: 44px; min-height: 44px; padding: 0; }
 .record.listing { grid-template-columns: 43px minmax(0, 1fr) auto; }
 .quick-action:first-child { color: var(--accent-ink); background: var(--blue); }
 .quick-action:first-child:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--blue) 88%, var(--surface)); }

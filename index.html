@@ -11,13 +11,13 @@
   <link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700;800;900&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="preload" href="assets/fonts/sofia-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="fonts.css">
-  <link rel="stylesheet" href="styles.css?v=nav-inputs">
-  <link rel="stylesheet" href="palettes.css?v=mono-palette">
+  <link rel="stylesheet" href="styles.css?v=settings">
+  <link rel="stylesheet" href="palettes.css?v=settings">
   <link rel="stylesheet" href="motion.css">
-  <link rel="stylesheet" href="glass.css?v=mono-palette">
+  <link rel="stylesheet" href="glass.css?v=settings">
   <script defer src="profit-wave.js"></script>
-  <script defer src="glass.js?v=steady-nav"></script>
-  <script defer src="app.js?v=mono-palette"></script>
+  <script defer src="glass.js?v=settings"></script>
+  <script defer src="app.js?v=settings"></script>
 </head>
 <body>
   <a class="skip-link" href="#content">К содержимому</a>
@@ -34,8 +34,12 @@
       <a class="brand mobile-brand" href="#overview" aria-label="Archive Hunter Max, обзор"><span class="brand-mark" aria-hidden="true"></span><span class="brand-name">Archive Hunter</span></a>
       <div class="top-actions">
         <button class="top-search" type="button" data-action="commands" aria-label="Быстрый поиск" aria-keyshortcuts="Meta+K Control+K">Поиск<kbd aria-hidden="true">⌘ K</kbd></button>
-        <button class="theme-button" type="button" data-action="themes" aria-label="Палитра" title="Палитра">Цвет</button>
-        <a class="account" href="#plan" aria-label="Тариф FREE">FREE</a>
+        <button class="icon-button settings-button" type="button" data-action="settings" aria-label="Настройки" aria-haspopup="dialog" aria-controls="modal" title="Настройки">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+            <path d="M10 3.5h4l.5 2.4a7 7 0 0 1 1.4.8l2.4-.8 2 3.4-1.9 1.6a7 7 0 0 1 0 2.2l1.9 1.6-2 3.4-2.4-.8a7 7 0 0 1-1.4.8l-.5 2.4h-4l-.5-2.4a7 7 0 0 1-1.4-.8l-2.4.8-2-3.4 1.9-1.6a7 7 0 0 1 0-2.2L3.7 9.3l2-3.4 2.4.8a7 7 0 0 1 1.4-.8z"/>
+            <circle cx="12" cy="12" r="2.8"/>
+          </svg>
+        </button>
       </div>
     </header>
     <main id="content" class="page" tabindex="-1"></main>

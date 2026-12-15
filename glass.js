@@ -1,7 +1,7 @@
 'use strict';
 
 {
-  const controls = '.button, .icon-button, .account, .top-search, .theme-button, .quick-action, .filter, .segmented button, .palette-option';
+  const controls = '.button, .icon-button, .top-search, .quick-action, .filter, .segmented button, .palette-option';
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   let reflection;
   let frame = 0;

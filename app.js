@@ -459,12 +459,23 @@ const quickActions = [
   ['Палитра', 'themes'],
 ];
 
-function openThemes() {
+function openSettings() {
+  const [palette] = themes[document.documentElement.dataset.theme];
+  openModal('Настройки', `<div class="settings-options">
+    <button class="button secondary settings-option" type="button" data-action="settings-themes">
+      <span>Оформление</span><small>${safe(palette)}</small>
+    </button>
+    <a class="button secondary settings-option" href="#plan" data-close-modal>Подписка и тарифы</a>
+  </div>`);
+}
+
+function openThemes(fromSettings = false) {
   const active = document.documentElement.dataset.theme;
   openModal('Палитра', `<div class="palette-options">${Object.entries(themes).map(([id, [title]]) =>
     `<button type="button" class="palette-option" data-action="theme" data-id="${id}" aria-pressed="${active === id}">
     <span class="palette-swatch" data-swatch="${id}" aria-hidden="true"><i></i><i></i><i></i></span>
-    <strong>${title}</strong></button>`).join('')}</div>`);
+    <strong>${title}</strong></button>`).join('')}${fromSettings ?
+      '<button class="button secondary" type="button" data-action="settings">К настройкам</button>' : ''}</div>`);
 }
 
 function openCalculator(item) {
@@ -631,7 +642,8 @@ function handleAction(event) {
   const { action, id } = button.dataset;
   if (action === 'add') addProduct();
   else if (action === 'commands') openCommands();
-  else if (action === 'themes') openThemes();
+  else if (action === 'settings') openSettings();
+  else if (action === 'themes' || action === 'settings-themes') openThemes(action === 'settings-themes');
   else if (action === 'theme') {
     setTheme(id);
     modal.querySelectorAll('.palette-option').forEach((item) => item.setAttribute('aria-pressed', String(item === button)));
@@ -704,7 +716,7 @@ modal.addEventListener('input', (event) => {
   if (event.target.form?.id === 'profit-calculator') updateCalculator();
 });
 modal.addEventListener('click', (event) => {
-  if (event.target.closest('a.command-option')) modal.close();
+  if (event.target.closest('a.command-option, a[data-close-modal]')) modal.close();
 });
 page.addEventListener('input', (event) => {
   if (event.target.id !== 'warehouse-search') return;
