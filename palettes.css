@@ -155,7 +155,7 @@
   --dock-button-active: #262626;
 }
 
-:root[data-theme="mono"] :is(.product-img, .avito-symbol, .palette-swatch) { filter: grayscale(1); }
+:root[data-theme="mono"] :is(.product-img, .avito-symbol) { filter: grayscale(1); }
 :root[data-theme="mono"] .product-card:hover { border-color: var(--blue); box-shadow: 0 6px 17px var(--float-shadow); }
 
 body { background: radial-gradient(ellipse at 68% 0, var(--mist), transparent 56rem), var(--canvas); }
