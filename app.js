@@ -2,7 +2,7 @@
 
 const sections = {
   overview: 'Обзор', warehouse: 'Склад', avito: 'Avito',
-  finance: 'Финансы', analytics: 'Аналитика', plan: 'Тарифы',
+  finance: 'Финансы', analytics: 'Аналитика', plates: 'Номерной заезд', plan: 'Тарифы',
 };
 const baseProducts = [
   { id: 'demo-1', name: 'Nike Tech Fleece', brand: 'Nike', category: 'Худи', size: 'L', condition: 'Отличное', cost: 4100, price: 7900, photo: 'hoodie', status: 'stock' },
@@ -126,7 +126,7 @@ function makeNav() {
   const entries = Object.entries(sections).filter(([id]) => id !== 'plan');
   const [desktop, mobile] = navigation;
   desktop.innerHTML = entries.map(([id, label]) => `<a class="nav-link" href="#${id}">${label}</a>`).join('');
-  mobile.innerHTML = entries.map(([id, label]) => {
+  mobile.innerHTML = entries.filter(([id]) => id !== 'plates').map(([id, label]) => {
     const symbol = id === 'avito' ? '<img class="nav-symbol avito-symbol" src="assets/avito-mark.png" alt="" draggable="false">' :
       `<svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${navSymbols[id]}</svg>`;
     return `<a class="nav-link" href="#${id}" aria-label="${label}" title="${label}" draggable="false">${symbol}</a>`;
@@ -315,7 +315,7 @@ function overview() {
         <a class="quick-action" href="#avito"><span>Поиск Avito</span></a>
         <button type="button" class="quick-action" data-action="calculator"><span>Калькулятор</span></button>
         <button type="button" class="quick-action" data-action="expense"><span>Новый расход</span></button>
-      </div></section>
+      </div><a class="plate-entry" href="#plates"><span>Номерной заезд</span><small>Играть</small></a></section>
       <dl class="kpis stock-kpis" aria-label="Склад">
         ${metric('В наличии', `${number.format(stock.length)} шт.`, false, 'stock-in')}
         ${metric('К закупке', `${number.format(demo.purchases.length)} шт.`, false, 'stock-buy')}
@@ -461,7 +461,7 @@ function plan() {
     </div>`;
 }
 
-const pages = { overview, warehouse, avito, finance, analytics, plan };
+const pages = { overview, warehouse, avito, finance, analytics, plates: numberGame.view, plan };
 function route() {
   const id = location.hash.slice(1);
   return Object.hasOwn(pages, id) ? id : 'overview';
@@ -998,6 +998,7 @@ page.addEventListener('change', (event) => {
   warehouseSort = event.target.value;
   refreshWarehouse();
 });
+page.addEventListener('click', numberGame.action);
 page.addEventListener('submit', (event) => {
   if (event.target.id !== 'market-form') return;
   event.preventDefault();
