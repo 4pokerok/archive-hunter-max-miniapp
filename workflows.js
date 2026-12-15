@@ -10,15 +10,18 @@ function daysBetween(start, end = Date.now()) {
 }
 
 function itemEconomics(item, salePrice) {
-  const cost = Number(item.cost) || 0;
-  const overhead = (Number(item.delivery) || 0) + (Number(item.packing) || 0);
-  const commissionRate = (Number(item.fee) || 0) / 100;
-  const net = Math.round(salePrice * (1 - commissionRate) * 100) / 100;
+  const cents = (value) => Math.round((Number(value) || 0) * 100);
+  const cost = cents(item.cost);
+  const overhead = cents(item.delivery) + cents(item.packing);
+  const rate = Math.max(0, Math.min(9_999, cents(item.fee)));
+  const sale = cents(salePrice);
+  const commission = Math.round(sale * rate / 10_000);
+  const profit = sale - commission - overhead - cost;
   return {
-    expenses: salePrice - net + overhead,
-    profit: Math.round((net - overhead - cost) * 100) / 100,
-    maxCost: Math.floor(Math.round((net - overhead - (Number(item.targetProfit) || 0)) * 100) / 100),
-    breakEven: Math.ceil((cost + overhead) / (1 - commissionRate)),
+    expenses: (commission + overhead) / 100,
+    profit: profit / 100,
+    maxCost: Math.floor((profit + cost - cents(item.targetProfit)) / 100),
+    breakEven: Math.ceil((cost + overhead) * 100 / (10_000 - rate)),
   };
 }
 

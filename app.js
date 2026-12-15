@@ -294,7 +294,7 @@ function card(product, index) {
 }
 
 function cards(products) {
-  if (!products.length) return '<div class="empty"><h3>Товаров не найдено</h3><p>Попробуй изменить запрос или фильтр.</p></div>';
+  if (!products.length) return '<div class="empty"><h3>Товаров не найдено</h3></div>';
   return `<div class="inventory-grid">${products.map(card).join('')}</div>`;
 }
 
@@ -375,7 +375,7 @@ function avito() {
     <button class="icon-button" type="button" data-action="telegram-alert" data-id="${safe(item.id)}" aria-label="Настроить Telegram для ${safe(item.query)}">Telegram</button>
     <button class="icon-button" type="button" data-action="remove-search" data-id="${safe(item.id)}" aria-label="Удалить поиск ${safe(item.query)}">Удалить</button></div></li>`).join('');
   return `${pageHead('Avito', `<div class="head-actions">${actionButton('add-listing', 'Добавить по ссылке', 'secondary')}
-    ${actionButton('add-search', 'Сохранить поиск')}</div>`)}
+    ${actionButton('add-search', 'Новый поиск')}</div>`)}
     ${purchasePanel()}
     <section class="panel market-panel"><h2>Демо-поиск</h2><form id="market-form" class="market-form">
     <label class="field">Товар<input name="query" type="search" value="${safe(marketSearch.query)}" placeholder="Например, New Balance" maxlength="100"></label>
@@ -384,7 +384,7 @@ function avito() {
     <button class="button primary" type="submit">Найти</button></form></section>
     <div class="split-layout market-layout"><section class="panel records-panel" id="market-results" aria-live="polite">${marketResults()}</section>
     <section class="panel records-panel"><div class="section-head"><h2>Сохранённые поиски</h2><span class="count">${demo.searches.length}</span></div>
-    ${items ? `<ul class="records">${items}</ul>` : '<p>Сохрани запрос, чтобы запускать его снова.</p>'}
+    ${items ? `<ul class="records">${items}</ul>` : '<p>Нет сохранённых поисков.</p>'}
     <div class="market-bot">${botLink('Актуальные объявления в боте')}</div></section></div>`;
 }
 
@@ -398,7 +398,7 @@ function purchasePanel() {
         <button class="button primary" type="button" data-action="purchase-receive" data-id="${safe(item.id)}" aria-label="Купил ${safe(item.name)}">Купил</button></div></li>`;
   }).join('');
   return `<section class="panel records-panel workflow-panel"><div class="section-head"><h2>К закупке</h2><span class="count">${demo.purchases.length}</span></div>
-    ${rows ? `<ul class="records">${rows}</ul>` : '<p>Сохрани объявление и рассчитай прибыль перед покупкой.</p>'}</section>`;
+    ${rows ? `<ul class="records">${rows}</ul>` : '<p>Список закупок пуст.</p>'}</section>`;
 }
 
 function availableListings() {
@@ -558,11 +558,9 @@ function notificationsSettings() {
   openModal('Уведомления Avito', `<div class="settings-options">
     <div class="stock-filters" aria-label="Частота уведомлений">${notificationModes.map(([id, label]) =>
       `<button class="filter" type="button" data-action="notification-mode" data-id="${id}" aria-pressed="${mode === id}">${label}</button>`).join('')}</div>
-    <p class="result-count">Демо-проверка сравнивает сохранённые запросы с объявлениями в Mini App. Фоновые уведомления Telegram требуют подключения бота.</p>
-    <button class="button secondary" type="button" data-action="preview-alerts" ${mode === 'off' ? 'disabled' : ''}>Проверить сохранённые поиски</button>
+    <button class="button secondary" type="button" data-action="preview-alerts" ${mode === 'off' ? 'disabled' : ''}>Проверить демо-поиски</button>
     ${alerts ? `<ul class="records" aria-label="История уведомлений">${alerts}</ul>` : '<p class="result-count">Уведомлений пока нет.</p>'}
-    ${mode === 'off' ? telegramDraft('/miniapp_watch_off', 'Выключить все в Telegram') :
-      '<p class="result-count">Передай нужный запрос через кнопку Telegram рядом с сохранённым поиском.</p>'}
+    ${mode === 'off' ? telegramDraft('/miniapp_watch_off', 'Выключить все в Telegram') : ''}
     <button class="button secondary" type="button" data-action="settings">К настройкам</button>
   </div>`);
 }
@@ -571,7 +569,7 @@ function telegramSearchSettings(item) {
   const config = JSON.stringify({ id: item.id, query: item.query, region: item.region, cap: item.cap || 0, mode: demo.notifications });
   openModal('Поиск в Telegram', `<div class="settings-options">
     <p class="result-count">${safe(item.query)} · ${notificationModes.find(([id]) => id === demo.notifications)[1]}</p>
-    <p class="result-count">В Telegram откроется черновик команды. Чтобы применить настройку, отправь его боту после подключения уведомлений.</p>
+    <p class="result-count">Для доставки нужен обновлённый бот.</p>
     ${telegramDraft(`/miniapp_watch ${config}`, 'Открыть черновик в Telegram')}
   </div>`);
 }
@@ -727,7 +725,7 @@ function openPurchase(item = {}, mode = 'manual') {
     field('Регион', 'region', { value: item.region, placeholder: 'Вся Россия', wide: true }) +
     productFields(item, { saleRequired: true }) +
     field('Хочу заработать, ₽', 'targetProfit', { type: 'number', min: 0, value: item.targetProfit ?? 0, wide: true }) +
-    '<div class="calc-result field wide" id="purchase-result" aria-live="polite"></div>', 'Сохранить закупку'));
+    '<div class="calc-result field wide" id="purchase-result" aria-live="polite"></div><p class="form-error wide" role="alert" hidden></p>', 'Сохранить закупку'));
   updatePurchaseEstimate();
 }
 
@@ -742,7 +740,7 @@ function updatePurchaseEstimate() {
   }
   const figures = itemEconomics(fields, price);
   result.innerHTML = `<span>Плановая прибыль</span><strong>${formatMoney(figures.profit)}</strong>
-    <span>${figures.maxCost >= 0 ? `Предельная закупка для цели ${formatMoney(figures.maxCost)}` : 'Цель недостижима при этой цене продажи'}</span>`;
+    <span>${figures.maxCost >= 0 ? `Максимальная закупка · ${formatMoney(figures.maxCost)}` : 'Цель недостижима при этой цене продажи'}</span>`;
 }
 
 function showProduct(product, origin) {
@@ -782,16 +780,28 @@ function savePurchase(fields, element) {
     return false;
   }
   const existing = demo.purchases.find((item) => item.id === fields.id);
-  const listing = availableListings().find((item) => source ? item.url === source : item.id === fields.listingId);
+  const oldListing = demo.importedListings.find((item) => item.id === existing?.listingId);
+  const listing = source
+    ? availableListings().find((item) => item.url === source)
+    : demoListings.find((item) => item.id === fields.listingId);
   const listingId = listing?.id || (source ? makeID() : '');
   const duplicate = [...demo.purchases, ...demo.products].some((item) => item.id !== fields.id &&
     ((source && item.url === source) || (listingId && item.listingId === listingId)));
-  if (duplicate) { notify('Объявление уже в закупках или на складе'); return false; }
+  if (duplicate) {
+    const error = element.querySelector('.form-error');
+    error.textContent = 'Объявление уже в закупках или на складе.';
+    error.hidden = false;
+    return false;
+  }
   const item = { ...fields, ...numericFields(fields, ['cost', 'price', 'delivery', 'packing', 'fee', 'targetProfit']),
     id: existing?.id || makeID(), listingId, url: source, photo: listing?.photo || existing?.photo };
   if (existing) Object.assign(existing, item);
   else demo.purchases.unshift(item);
+  if (oldListing && oldListing.id !== listingId) {
+    demo.importedListings = demo.importedListings.filter((entry) => entry.id !== oldListing.id);
+  }
   if (source && !listing) demo.importedListings.unshift({ ...item, id: listingId });
+  else if (oldListing?.id === listingId) Object.assign(oldListing, item, { id: listingId });
   return true;
 }
 
@@ -971,6 +981,7 @@ modal.addEventListener('input', (event) => {
   if (event.target.form?.id === 'profit-calculator') updateCalculator();
   if (event.target.form?.dataset.form === 'purchase') {
     if (event.target.name === 'url') event.target.setCustomValidity('');
+    event.target.form.querySelector('.form-error').hidden = true;
     updatePurchaseEstimate();
   }
 });
