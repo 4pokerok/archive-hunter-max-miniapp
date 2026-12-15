@@ -1,14 +1,14 @@
 'use strict';
 
 const sections = {
-  overview: 'Обзор', warehouse: 'Склад', avito: 'Avito',
-  finance: 'Финансы', analytics: 'Аналитика', plan: 'Тарифы',
+  overview: 'РћР±Р·РѕСЂ', warehouse: 'РЎРєР»Р°Рґ', avito: 'Avito',
+  finance: 'Р¤РёРЅР°РЅСЃС‹', analytics: 'РђРЅР°Р»РёС‚РёРєР°', plan: 'РўР°СЂРёС„С‹',
 };
 const baseProducts = [
-  { id: 'demo-1', name: 'Nike Tech Fleece', brand: 'Nike', category: 'Худи', size: 'L', condition: 'Отличное', cost: 4100, price: 7900, photo: 'hoodie', status: 'stock' },
-  { id: 'demo-2', name: 'New Balance 2002R', brand: 'New Balance', category: 'Обувь', size: '43', condition: 'Хорошее', cost: 6900, price: 12500, photo: 'shoe', status: 'stock' },
-  { id: 'demo-3', name: 'Salomon Technical Shell', brand: 'Salomon', category: 'Верхняя одежда', size: 'M', condition: 'Отличное', cost: 5250, price: 9600, photo: 'shell', status: 'stock' },
-  { id: 'demo-4', name: 'Levi’s 501 Vintage', brand: 'Levi’s', category: 'Джинсы', size: 'W32', condition: 'Хорошее', cost: 2500, price: 5400, photo: 'denim', status: 'stock' },
+  { id: 'demo-1', name: 'Nike Tech Fleece', brand: 'Nike', category: 'РҐСѓРґРё', size: 'L', condition: 'РћС‚Р»РёС‡РЅРѕРµ', cost: 4100, price: 7900, photo: 'hoodie', status: 'stock' },
+  { id: 'demo-2', name: 'New Balance 2002R', brand: 'New Balance', category: 'РћР±СѓРІСЊ', size: '43', condition: 'РҐРѕСЂРѕС€РµРµ', cost: 6900, price: 12500, photo: 'shoe', status: 'stock' },
+  { id: 'demo-3', name: 'Salomon Technical Shell', brand: 'Salomon', category: 'Р’РµСЂС…РЅСЏСЏ РѕРґРµР¶РґР°', size: 'M', condition: 'РћС‚Р»РёС‡РЅРѕРµ', cost: 5250, price: 9600, photo: 'shell', status: 'stock' },
+  { id: 'demo-4', name: 'LeviвЂ™s 501 Vintage', brand: 'LeviвЂ™s', category: 'Р”Р¶РёРЅСЃС‹', size: 'W32', condition: 'РҐРѕСЂРѕС€РµРµ', cost: 2500, price: 5400, photo: 'denim', status: 'stock' },
 ];
 const demoSales = [4100, 6200, 3900, 7500, 5400, 8300, 10800];
 const demoTurnover = demoSales.reduce((a, b) => a + b, 0);
@@ -17,10 +17,11 @@ const money = new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'RUB
 const number = new Intl.NumberFormat('ru-RU');
 const STORAGE_KEY = 'archive-hunter-demo-v1';
 const themes = {
-  ember: ['Огонь', '#280905'],
-  north: ['Север', '#101524'],
-  amber: ['Янтарь', '#211519'],
-  jade: ['Нефрит', '#e7eee8'],
+  ember: ['РћРіРѕРЅСЊ', '#280905'],
+  north: ['РЎРµРІРµСЂ', '#101524'],
+  amber: ['РЇРЅС‚Р°СЂСЊ', '#211519'],
+  jade: ['РќРµС„СЂРёС‚', '#e7eee8'],
+  mono: ['Р§С‘СЂРЅРѕ-Р±РµР»С‹Р№', '#141414'],
 };
 const page = document.querySelector('#content');
 const modal = document.querySelector('#modal');
@@ -44,15 +45,15 @@ function readDemo() {
 const saved = readDemo();
 const demo = {
   products: Array.isArray(saved.products) ? saved.products : baseProducts,
-  searches: Array.isArray(saved.searches) ? saved.searches : [{ id: 'sample-search', query: 'Nike Tech Fleece', region: 'Вся Россия', cap: 6000 }],
-  expenses: Array.isArray(saved.expenses) ? saved.expenses : [{ title: 'Упаковка и доставка', amount: 1250 }],
+  searches: Array.isArray(saved.searches) ? saved.searches : [{ id: 'sample-search', query: 'Nike Tech Fleece', region: 'Р’СЃСЏ Р РѕСЃСЃРёСЏ', cap: 6000 }],
+  expenses: Array.isArray(saved.expenses) ? saved.expenses : [{ title: 'РЈРїР°РєРѕРІРєР° Рё РґРѕСЃС‚Р°РІРєР°', amount: 1250 }],
 };
 
 const demoListings = baseProducts.map((item, index) => ({
   ...item,
   id: `offer-${index + 1}`,
   cost: [4800, 6200, 5600, 2800][index],
-  region: ['Астрахань', 'Москва', 'Санкт-Петербург', 'Казань'][index],
+  region: ['РђСЃС‚СЂР°С…Р°РЅСЊ', 'РњРѕСЃРєРІР°', 'РЎР°РЅРєС‚-РџРµС‚РµСЂР±СѓСЂРі', 'РљР°Р·Р°РЅСЊ'][index],
 }));
 
 function setTheme(id) {
@@ -87,7 +88,7 @@ function safe(value) {
 
 function makeID() { return globalThis.crypto?.randomUUID?.() || `demo-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`; }
 function formatMoney(value) { return money.format(value); }
-function subtext(product) { return [product.brand, product.size && `Размер ${product.size}`].filter(Boolean).join(' · '); }
+function subtext(product) { return [product.brand, product.size && `Р Р°Р·РјРµСЂ ${product.size}`].filter(Boolean).join(' В· '); }
 function revenue() { return demoTurnover + demo.products.filter((p) => p.status === 'sold').reduce((sum, p) => sum + p.soldFor, 0); }
 function profit() {
   const sold = demo.products.filter((p) => p.status === 'sold');
@@ -96,7 +97,7 @@ function profit() {
 
 const botURL = 'https://t.me/ArchiveHunter_Astrakhan_bot';
 const navigation = [...document.querySelectorAll('#desktop-nav, #mobile-nav')];
-const warehouseFilters = [['all', 'Все товары'], ['stock', 'В наличии'], ['sold', 'Проданы']];
+const warehouseFilters = [['all', 'Р’СЃРµ С‚РѕРІР°СЂС‹'], ['stock', 'Р’ РЅР°Р»РёС‡РёРё'], ['sold', 'РџСЂРѕРґР°РЅС‹']];
 const navSymbols = {
   overview: '<path d="M2.8 11.3 11 4a1.5 1.5 0 0 1 2 0l8.2 7.3" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M5.2 12.2 12 6.3l6.8 5.9v6.9a1.6 1.6 0 0 1-1.6 1.6H14v-5.3h-4v5.3H6.8a1.6 1.6 0 0 1-1.6-1.6z" fill="currentColor"/>',
   warehouse: '<g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 19.9 11 21 3.2 17V7.4L11 3.5l7.8 3.9v4.5M3.2 7.4 11 11l7.8-3.6M11 11v10M7 5.5l7.8 3.7"/><circle cx="18" cy="17.8" r="4.2"/><path d="m16.2 17.8 1.2 1.2 2.3-2.6"/></g>',
@@ -232,7 +233,7 @@ function botLink(label, style = 'secondary') {
 }
 
 function displayAmount(value) {
-  return safe(value).replace(/\s*₽$/, '&#8239;<span class="currency">₽</span>');
+  return safe(value).replace(/\s*в‚Ѕ$/, '&#8239;<span class="currency">в‚Ѕ</span>');
 }
 
 function metric(label, value, accent = false) {
@@ -243,16 +244,16 @@ function chart() {
   const currentRevenue = revenue();
   const weekly = chartPeriod === 'week';
   const values = weekly ? [...demoSales.slice(0, -1), demoSales.at(-1) + currentRevenue - demoTurnover] : [...previousWeeks, currentRevenue];
-  const labels = weekly ? ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'] : ['3 недели', '2 недели', 'Неделя', 'Сейчас'];
+  const labels = weekly ? ['Р’СЃ', 'РџРЅ', 'Р’С‚', 'РЎСЂ', 'Р§С‚', 'РџС‚', 'РЎР±'] : ['3 РЅРµРґРµР»Рё', '2 РЅРµРґРµР»Рё', 'РќРµРґРµР»СЏ', 'РЎРµР№С‡Р°СЃ'];
   const period = weekly ? '7' : '30';
   const amounts = values.map((value, index) => `${labels[index]}: ${formatMoney(value)}`);
   const peak = Math.max(...values);
-  return `<section class="plot" aria-label="Выручка за ${period} дней">
-    <div class="plot-head"><h2>Выручка</h2><div class="segmented" aria-label="Период">
-      <button type="button" data-action="chart-week" aria-pressed="${weekly}">7 дней</button>
-      <button type="button" data-action="chart-month" aria-pressed="${!weekly}">30 дней</button></div></div>
-    <div class="plot-total"><strong>${displayAmount(formatMoney(values.reduce((sum, value) => sum + value, 0)))}</strong><span>за ${period} дней</span></div>
-    <div class="chart" style="--columns:${values.length}" role="group" aria-label="Значения выручки">
+  return `<section class="plot" aria-label="Р’С‹СЂСѓС‡РєР° Р·Р° ${period} РґРЅРµР№">
+    <div class="plot-head"><h2>Р’С‹СЂСѓС‡РєР°</h2><div class="segmented" aria-label="РџРµСЂРёРѕРґ">
+      <button type="button" data-action="chart-week" aria-pressed="${weekly}">7 РґРЅРµР№</button>
+      <button type="button" data-action="chart-month" aria-pressed="${!weekly}">30 РґРЅРµР№</button></div></div>
+    <div class="plot-total"><strong>${displayAmount(formatMoney(values.reduce((sum, value) => sum + value, 0)))}</strong><span>Р·Р° ${period} РґРЅРµР№</span></div>
+    <div class="chart" style="--columns:${values.length}" role="group" aria-label="Р—РЅР°С‡РµРЅРёСЏ РІС‹СЂСѓС‡РєРё">
       ${values.map((value, index) => `<button type="button" class="chart-col" data-action="chart-value" aria-pressed="false" aria-label="${safe(amounts[index])}"><span class="chart-bar" style="--height:${value / peak * 96}%;--i:${index}"></span><span class="chart-value" aria-hidden="true">${formatMoney(value)}</span><small aria-hidden="true">${labels[index]}</small></button>`).join('')}
     </div></section>`;
 }
@@ -271,11 +272,11 @@ function card(product, index) {
   return `<button type="button" class="product-card" data-action="product" data-id="${safe(product.id)}" style="--i:${index % 8}">
     ${productImage(product)}
     <span class="product-info"><strong class="product-title">${safe(product.name)}</strong>
-    <span class="product-meta">${safe(subtext(product) || product.category || 'Товар')}${sold ? ' · Продан' : ''}</span><b class="product-price">${productPrice(product)}</b></span></button>`;
+    <span class="product-meta">${safe(subtext(product) || product.category || 'РўРѕРІР°СЂ')}${sold ? ' В· РџСЂРѕРґР°РЅ' : ''}</span><b class="product-price">${productPrice(product)}</b></span></button>`;
 }
 
 function cards(products) {
-  if (!products.length) return '<div class="empty"><h3>Товаров не найдено</h3><p>Попробуй изменить запрос или фильтр.</p></div>';
+  if (!products.length) return '<div class="empty"><h3>РўРѕРІР°СЂРѕРІ РЅРµ РЅР°Р№РґРµРЅРѕ</h3><p>РџРѕРїСЂРѕР±СѓР№ РёР·РјРµРЅРёС‚СЊ Р·Р°РїСЂРѕСЃ РёР»Рё С„РёР»СЊС‚СЂ.</p></div>';
   return `<div class="inventory-grid">${products.map(card).join('')}</div>`;
 }
 
@@ -283,25 +284,25 @@ function overview() {
   const stock = demo.products.filter((product) => product.status === 'stock');
   const soldCount = 7 + demo.products.length - stock.length;
   const invested = stock.reduce((sum, product) => sum + product.cost, 0);
-  return `<header class="dashboard-head page-title"><h1>Обзор</h1></header>
+  return `<header class="dashboard-head page-title"><h1>РћР±Р·РѕСЂ</h1></header>
     <div class="dashboard">
       <section class="balance-card" aria-labelledby="balance-title">
         <canvas class="balance-wave" aria-hidden="true"></canvas>
-        <h2 id="balance-title">Прибыль</h2>
+        <h2 id="balance-title">РџСЂРёР±С‹Р»СЊ</h2>
         <strong class="balance-amount">${displayAmount(formatMoney(profit()))}</strong>
-        <dl class="balance-breakdown"><div><dt>Выручка</dt><dd>${formatMoney(revenue())}</dd></div><div><dt>Вложено в склад</dt><dd>${formatMoney(invested)}</dd></div></dl>
+        <dl class="balance-breakdown"><div><dt>Р’С‹СЂСѓС‡РєР°</dt><dd>${formatMoney(revenue())}</dd></div><div><dt>Р’Р»РѕР¶РµРЅРѕ РІ СЃРєР»Р°Рґ</dt><dd>${formatMoney(invested)}</dd></div></dl>
       </section>
-      <section class="quick-panel" aria-label="Быстрые действия"><div class="quick-grid">
-        <button type="button" class="quick-action" data-action="add"><span>Добавить товар</span></button>
-        <a class="quick-action" href="#avito"><span>Поиск Avito</span></a>
-        <button type="button" class="quick-action" data-action="calculator"><span>Калькулятор</span></button>
-        <button type="button" class="quick-action" data-action="expense"><span>Новый расход</span></button>
+      <section class="quick-panel" aria-label="Р‘С‹СЃС‚СЂС‹Рµ РґРµР№СЃС‚РІРёСЏ"><div class="quick-grid">
+        <button type="button" class="quick-action" data-action="add"><span>Р”РѕР±Р°РІРёС‚СЊ С‚РѕРІР°СЂ</span></button>
+        <a class="quick-action" href="#avito"><span>РџРѕРёСЃРє Avito</span></a>
+        <button type="button" class="quick-action" data-action="calculator"><span>РљР°Р»СЊРєСѓР»СЏС‚РѕСЂ</span></button>
+        <button type="button" class="quick-action" data-action="expense"><span>РќРѕРІС‹Р№ СЂР°СЃС…РѕРґ</span></button>
       </div></section>
-      <dl class="kpis stock-kpis" aria-label="Склад">
-        ${metric('В наличии', `${number.format(stock.length)} шт.`)}
-        ${metric('Продано', `${number.format(soldCount)} шт.`)}
+      <dl class="kpis stock-kpis" aria-label="РЎРєР»Р°Рґ">
+        ${metric('Р’ РЅР°Р»РёС‡РёРё', `${number.format(stock.length)} С€С‚.`)}
+        ${metric('РџСЂРѕРґР°РЅРѕ', `${number.format(soldCount)} С€С‚.`)}
       </dl>
-      <section class="recent" aria-labelledby="recent-title"><div class="section-head"><h2 id="recent-title">Последние товары</h2><a href="#warehouse">Весь склад</a></div>${cards(demo.products.slice(0, 4))}</section>
+      <section class="recent" aria-labelledby="recent-title"><div class="section-head"><h2 id="recent-title">РџРѕСЃР»РµРґРЅРёРµ С‚РѕРІР°СЂС‹</h2><a href="#warehouse">Р’РµСЃСЊ СЃРєР»Р°Рґ</a></div>${cards(demo.products.slice(0, 4))}</section>
       ${chart()}
     </div>`;
 }
@@ -313,35 +314,35 @@ function visibleProducts() {
 }
 
 function warehouse() {
-  return `${pageHead('Склад', actionButton('add', 'Добавить товар'))}
-    <div class="warehouse-tools"><div class="stock-filters" aria-label="Статус товара">${warehouseFilters.map(([id, label]) =>
+  return `${pageHead('РЎРєР»Р°Рґ', actionButton('add', 'Р”РѕР±Р°РІРёС‚СЊ С‚РѕРІР°СЂ'))}
+    <div class="warehouse-tools"><div class="stock-filters" aria-label="РЎС‚Р°С‚СѓСЃ С‚РѕРІР°СЂР°">${warehouseFilters.map(([id, label]) =>
       `<button class="filter" type="button" data-action="filter" data-id="${id}" aria-pressed="${warehouseStatus === id}">${label}</button>`).join('')}</div>
-    <label class="search-field"><input id="warehouse-search" type="search" value="${safe(warehouseQuery)}" placeholder="Поиск по складу" aria-label="Поиск по складу"></label></div>
-    <p id="warehouse-count" class="result-count" aria-live="polite">${number.format(visibleProducts().length)} в списке</p>
-    <section id="warehouse-results" aria-label="Товары">${cards(visibleProducts())}</section>`;
+    <label class="search-field"><input id="warehouse-search" type="search" value="${safe(warehouseQuery)}" placeholder="РџРѕРёСЃРє РїРѕ СЃРєР»Р°РґСѓ" aria-label="РџРѕРёСЃРє РїРѕ СЃРєР»Р°РґСѓ"></label></div>
+    <p id="warehouse-count" class="result-count" aria-live="polite">${number.format(visibleProducts().length)} РІ СЃРїРёСЃРєРµ</p>
+    <section id="warehouse-results" aria-label="РўРѕРІР°СЂС‹">${cards(visibleProducts())}</section>`;
 }
 
 function refreshWarehouse() {
   const products = visibleProducts();
-  document.querySelector('#warehouse-count').textContent = `${number.format(products.length)} в списке`;
+  document.querySelector('#warehouse-count').textContent = `${number.format(products.length)} РІ СЃРїРёСЃРєРµ`;
   document.querySelector('#warehouse-results').innerHTML = cards(products);
 }
 
 function avito() {
   const items = demo.searches.map((item, index) => `<li class="record" style="--i:${index % 8}">
-    <div><h3>${safe(item.query)}</h3><p>${safe(item.region)}${item.cap ? ` · до ${formatMoney(item.cap)}` : ''}</p></div>
-    <div class="record-actions"><button class="icon-button" type="button" data-action="run-search" data-id="${safe(item.id)}" aria-label="Запустить поиск ${safe(item.query)}">Запустить</button>
-    <button class="icon-button" type="button" data-action="remove-search" data-id="${safe(item.id)}" aria-label="Удалить поиск ${safe(item.query)}">Удалить</button></div></li>`).join('');
-  return `${pageHead('Avito', actionButton('add-search', 'Сохранить поиск'))}
-    <section class="panel market-panel"><h2>Демо-поиск</h2><form id="market-form" class="market-form">
-    <label class="field">Товар<input name="query" type="search" value="${safe(marketSearch.query)}" placeholder="Например, New Balance" maxlength="100"></label>
-    <label class="field">Регион<input name="region" value="${safe(marketSearch.region)}" placeholder="Вся Россия" maxlength="100"></label>
-    <label class="field">Цена до, ₽<input name="cap" type="number" min="1" max="100000000" value="${marketSearch.cap || ''}" inputmode="numeric" placeholder="6 000"></label>
-    <button class="button primary" type="submit">Найти</button></form></section>
+    <div><h3>${safe(item.query)}</h3><p>${safe(item.region)}${item.cap ? ` В· РґРѕ ${formatMoney(item.cap)}` : ''}</p></div>
+    <div class="record-actions"><button class="icon-button" type="button" data-action="run-search" data-id="${safe(item.id)}" aria-label="Р—Р°РїСѓСЃС‚РёС‚СЊ РїРѕРёСЃРє ${safe(item.query)}">Р—Р°РїСѓСЃС‚РёС‚СЊ</button>
+    <button class="icon-button" type="button" data-action="remove-search" data-id="${safe(item.id)}" aria-label="РЈРґР°Р»РёС‚СЊ РїРѕРёСЃРє ${safe(item.query)}">РЈРґР°Р»РёС‚СЊ</button></div></li>`).join('');
+  return `${pageHead('Avito', actionButton('add-search', 'РЎРѕС…СЂР°РЅРёС‚СЊ РїРѕРёСЃРє'))}
+    <section class="panel market-panel"><h2>Р”РµРјРѕ-РїРѕРёСЃРє</h2><form id="market-form" class="market-form">
+    <label class="field">РўРѕРІР°СЂ<input name="query" type="search" value="${safe(marketSearch.query)}" placeholder="РќР°РїСЂРёРјРµСЂ, New Balance" maxlength="100"></label>
+    <label class="field">Р РµРіРёРѕРЅ<input name="region" value="${safe(marketSearch.region)}" placeholder="Р’СЃСЏ Р РѕСЃСЃРёСЏ" maxlength="100"></label>
+    <label class="field">Р¦РµРЅР° РґРѕ, в‚Ѕ<input name="cap" type="number" min="1" max="100000000" value="${marketSearch.cap || ''}" inputmode="numeric" placeholder="6 000"></label>
+    <button class="button primary" type="submit">РќР°Р№С‚Рё</button></form></section>
     <div class="split-layout market-layout"><section class="panel records-panel" id="market-results" aria-live="polite">${marketResults()}</section>
-    <section class="panel records-panel"><div class="section-head"><h2>Сохранённые поиски</h2><span class="count">${demo.searches.length}</span></div>
-    ${items ? `<ul class="records">${items}</ul>` : '<p>Сохрани запрос, чтобы запускать его снова.</p>'}
-    <div class="market-bot">${botLink('Актуальные объявления в боте')}</div></section></div>`;
+    <section class="panel records-panel"><div class="section-head"><h2>РЎРѕС…СЂР°РЅС‘РЅРЅС‹Рµ РїРѕРёСЃРєРё</h2><span class="count">${demo.searches.length}</span></div>
+    ${items ? `<ul class="records">${items}</ul>` : '<p>РЎРѕС…СЂР°РЅРё Р·Р°РїСЂРѕСЃ, С‡С‚РѕР±С‹ Р·Р°РїСѓСЃРєР°С‚СЊ РµРіРѕ СЃРЅРѕРІР°.</p>'}
+    <div class="market-bot">${botLink('РђРєС‚СѓР°Р»СЊРЅС‹Рµ РѕР±СЉСЏРІР»РµРЅРёСЏ РІ Р±РѕС‚Рµ')}</div></section></div>`;
 }
 
 function marketResults() {
@@ -350,45 +351,45 @@ function marketResults() {
   const listings = demoListings.filter((item) => {
     const text = `${item.name} ${item.category}`.toLocaleLowerCase('ru');
     return terms.every((term) => text.includes(term)) && (!marketSearch.cap || item.cost <= marketSearch.cap) &&
-      (!region || region === 'вся россия' || item.region.toLocaleLowerCase('ru').includes(region));
+      (!region || region === 'РІСЃСЏ СЂРѕСЃСЃРёСЏ' || item.region.toLocaleLowerCase('ru').includes(region));
   });
-  return `<div class="section-head"><h2>Примеры объявлений</h2><span class="count">${listings.length}</span></div>${listings.length ? `<ul class="records">
-    ${listings.map((item) => `<li class="record listing">${productImage(item)}<div><h3>${safe(item.name)}</h3><p>${item.region} · ${formatMoney(item.cost)}</p></div>
-    <button type="button" class="icon-button" data-action="offer-calc" data-id="${item.id}" aria-label="Рассчитать прибыль для ${safe(item.name)}">Рассчитать</button></li>`).join('')}
-    </ul>` : '<p>По этим параметрам примеров нет.</p>'}`;
+  return `<div class="section-head"><h2>РџСЂРёРјРµСЂС‹ РѕР±СЉСЏРІР»РµРЅРёР№</h2><span class="count">${listings.length}</span></div>${listings.length ? `<ul class="records">
+    ${listings.map((item) => `<li class="record listing">${productImage(item)}<div><h3>${safe(item.name)}</h3><p>${item.region} В· ${formatMoney(item.cost)}</p></div>
+    <button type="button" class="icon-button" data-action="offer-calc" data-id="${item.id}" aria-label="Р Р°СЃСЃС‡РёС‚Р°С‚СЊ РїСЂРёР±С‹Р»СЊ РґР»СЏ ${safe(item.name)}">Р Р°СЃСЃС‡РёС‚Р°С‚СЊ</button></li>`).join('')}
+    </ul>` : '<p>РџРѕ СЌС‚РёРј РїР°СЂР°РјРµС‚СЂР°Рј РїСЂРёРјРµСЂРѕРІ РЅРµС‚.</p>'}`;
 }
 
 function finance() {
   const sales = demo.products.filter((product) => product.status === 'sold');
   const expenses = demo.expenses.reduce((sum, item) => sum + item.amount, 0);
-  return `${pageHead('Финансы', `<div class="head-actions">${actionButton('calculator', 'Калькулятор', 'secondary')}${actionButton('expense', 'Новый расход')}</div>`)}
-    <dl class="kpis" aria-label="Показатели">
-      ${metric('Выручка', formatMoney(revenue()))}${metric('Расходы', formatMoney(expenses))}
-      ${metric('Прибыль', formatMoney(profit()), true)}</dl>
-    <div class="split-layout finance-layout">${chart()}<section class="panel records-panel"><div class="section-head"><h2>Операции</h2></div><ul class="records">
-      ${demo.expenses.map((expense, index) => `<li class="record" style="--i:${index % 8}"><div><h3>${safe(expense.title)}</h3><p>Расход</p></div><b>−${formatMoney(expense.amount)}</b></li>`).join('')}
-      ${sales.map((product) => `<li class="record"><div><h3>${safe(product.name)}</h3><p>Продажа</p></div><b class="positive">+${formatMoney(product.soldFor)}</b></li>`).join('')}
-      <li class="record"><div><h3>Демо-продажа</h3></div><b class="positive">+${formatMoney(demoSales.at(-1))}</b></li></ul></section></div>`;
+  return `${pageHead('Р¤РёРЅР°РЅСЃС‹', `<div class="head-actions">${actionButton('calculator', 'РљР°Р»СЊРєСѓР»СЏС‚РѕСЂ', 'secondary')}${actionButton('expense', 'РќРѕРІС‹Р№ СЂР°СЃС…РѕРґ')}</div>`)}
+    <dl class="kpis" aria-label="РџРѕРєР°Р·Р°С‚РµР»Рё">
+      ${metric('Р’С‹СЂСѓС‡РєР°', formatMoney(revenue()))}${metric('Р Р°СЃС…РѕРґС‹', formatMoney(expenses))}
+      ${metric('РџСЂРёР±С‹Р»СЊ', formatMoney(profit()), true)}</dl>
+    <div class="split-layout finance-layout">${chart()}<section class="panel records-panel"><div class="section-head"><h2>РћРїРµСЂР°С†РёРё</h2></div><ul class="records">
+      ${demo.expenses.map((expense, index) => `<li class="record" style="--i:${index % 8}"><div><h3>${safe(expense.title)}</h3><p>Р Р°СЃС…РѕРґ</p></div><b>в€’${formatMoney(expense.amount)}</b></li>`).join('')}
+      ${sales.map((product) => `<li class="record"><div><h3>${safe(product.name)}</h3><p>РџСЂРѕРґР°Р¶Р°</p></div><b class="positive">+${formatMoney(product.soldFor)}</b></li>`).join('')}
+      <li class="record"><div><h3>Р”РµРјРѕ-РїСЂРѕРґР°Р¶Р°</h3></div><b class="positive">+${formatMoney(demoSales.at(-1))}</b></li></ul></section></div>`;
 }
 
 function analytics() {
   const saleCount = 7 + demo.products.filter((product) => product.status === 'sold').length;
-  return `${pageHead('Аналитика')}
-    <dl class="kpis" aria-label="Показатели">${metric('Продажи', `${number.format(saleCount)} шт.`)}
-    ${metric('Средний чек', formatMoney(revenue() / saleCount))}${metric('Доля прибыли', `${number.format(Math.round(profit() / revenue() * 100))}%`, true)}</dl>
+  return `${pageHead('РђРЅР°Р»РёС‚РёРєР°')}
+    <dl class="kpis" aria-label="РџРѕРєР°Р·Р°С‚РµР»Рё">${metric('РџСЂРѕРґР°Р¶Рё', `${number.format(saleCount)} С€С‚.`)}
+    ${metric('РЎСЂРµРґРЅРёР№ С‡РµРє', formatMoney(revenue() / saleCount))}${metric('Р”РѕР»СЏ РїСЂРёР±С‹Р»Рё', `${number.format(Math.round(profit() / revenue() * 100))}%`, true)}</dl>
     <div class="split-layout finance-layout">${chart()}<section class="panel feature-panel">
-      <h2>Аналитика MAX</h2><a class="button secondary" href="#plan">Посмотреть тарифы</a></section></div>`;
+      <h2>РђРЅР°Р»РёС‚РёРєР° MAX</h2><a class="button secondary" href="#plan">РџРѕСЃРјРѕС‚СЂРµС‚СЊ С‚Р°СЂРёС„С‹</a></section></div>`;
 }
 
 function plan() {
-  return `${pageHead('Тарифы', botLink('Открыть тарифы в боте', 'primary'))}
+  return `${pageHead('РўР°СЂРёС„С‹', botLink('РћС‚РєСЂС‹С‚СЊ С‚Р°СЂРёС„С‹ РІ Р±РѕС‚Рµ', 'primary'))}
     <div class="plans">
-      <section class="plan-card"><div class="section-head"><h2>FREE</h2><span class="plan-current">Текущий тариф</span></div><p class="plan-price">0 <span>Stars</span></p>
-      <ul><li>Склад и финансы</li><li>Сохранённые поиски Avito</li></ul></section>
-      <section class="plan-card"><h2>PRO</h2><p class="plan-price">299 <span>Stars / 30 дней</span></p>
-      <ul><li>Автоматический поиск на Avito</li><li>Анализ рынка</li></ul></section>
-      <section class="plan-card plan-max"><h2>MAX</h2><p class="plan-price">599 <span>Stars / 30 дней</span></p>
-      <p class="plan-short">99 Stars за 24 часа</p><ul><li>Расширенная аналитика</li><li>Инструменты AI</li></ul></section>
+      <section class="plan-card"><div class="section-head"><h2>FREE</h2><span class="plan-current">РўРµРєСѓС‰РёР№ С‚Р°СЂРёС„</span></div><p class="plan-price">0 <span>Stars</span></p>
+      <ul><li>РЎРєР»Р°Рґ Рё С„РёРЅР°РЅСЃС‹</li><li>РЎРѕС…СЂР°РЅС‘РЅРЅС‹Рµ РїРѕРёСЃРєРё Avito</li></ul></section>
+      <section class="plan-card"><h2>PRO</h2><p class="plan-price">299 <span>Stars / 30 РґРЅРµР№</span></p>
+      <ul><li>РђРІС‚РѕРјР°С‚РёС‡РµСЃРєРёР№ РїРѕРёСЃРє РЅР° Avito</li><li>РђРЅР°Р»РёР· СЂС‹РЅРєР°</li></ul></section>
+      <section class="plan-card plan-max"><h2>MAX</h2><p class="plan-price">599 <span>Stars / 30 РґРЅРµР№</span></p>
+      <p class="plan-short">99 Stars Р·Р° 24 С‡Р°СЃР°</p><ul><li>Р Р°СЃС€РёСЂРµРЅРЅР°СЏ Р°РЅР°Р»РёС‚РёРєР°</li><li>РРЅСЃС‚СЂСѓРјРµРЅС‚С‹ AI</li></ul></section>
     </div>`;
 }
 
@@ -405,7 +406,7 @@ function render(animate = false) {
   page.innerHTML = `<div class="page-content${animate ? ' entering' : ''}">${pages[id]()}</div>`;
   const wave = page.querySelector('.balance-wave');
   profitWave = wave && typeof mountProfitWave === 'function' ? mountProfitWave(wave, reducedMotion) : undefined;
-  document.title = `Archive Hunter Max — ${sections[id]}`;
+  document.title = `Archive Hunter Max вЂ” ${sections[id]}`;
   updateNavigation(id);
 }
 
@@ -442,7 +443,7 @@ function openModal(title, body, origin, mode) {
   modal.classList.toggle('product-dialog', Boolean(origin));
   modal.classList.toggle('transferring', transfer);
   modal.classList.toggle('command-dialog', mode === 'commands');
-  modal.innerHTML = `<div class="dialog-body"><div class="dialog-head"><h2 id="modal-title">${safe(title)}</h2><button type="button" class="icon-button" data-action="close" aria-label="Закрыть">Закрыть</button></div>${body}</div>`;
+  modal.innerHTML = `<div class="dialog-body"><div class="dialog-head"><h2 id="modal-title">${safe(title)}</h2><button type="button" class="icon-button" data-action="close" aria-label="Р—Р°РєСЂС‹С‚СЊ">Р—Р°РєСЂС‹С‚СЊ</button></div>${body}</div>`;
   if (!modal.open) modal.showModal();
   const firstControl = modal.querySelector('input:not([type="hidden"])') || modal.querySelector('[data-action="close"]');
   firstControl.focus({ preventScroll: true });
@@ -450,17 +451,17 @@ function openModal(title, body, origin, mode) {
 }
 
 const quickActions = [
-  ['Добавить товар', 'add'],
-  ['Поиск по складу', 'search'],
-  ['Новый расход', 'expense'],
-  ['Сохранить поиск Avito', 'add-search'],
-  ['Калькулятор прибыли', 'calculator'],
-  ['Палитра', 'themes'],
+  ['Р”РѕР±Р°РІРёС‚СЊ С‚РѕРІР°СЂ', 'add'],
+  ['РџРѕРёСЃРє РїРѕ СЃРєР»Р°РґСѓ', 'search'],
+  ['РќРѕРІС‹Р№ СЂР°СЃС…РѕРґ', 'expense'],
+  ['РЎРѕС…СЂР°РЅРёС‚СЊ РїРѕРёСЃРє Avito', 'add-search'],
+  ['РљР°Р»СЊРєСѓР»СЏС‚РѕСЂ РїСЂРёР±С‹Р»Рё', 'calculator'],
+  ['РџР°Р»РёС‚СЂР°', 'themes'],
 ];
 
 function openThemes() {
   const active = document.documentElement.dataset.theme;
-  openModal('Палитра', `<div class="palette-options">${Object.entries(themes).map(([id, [title]]) =>
+  openModal('РџР°Р»РёС‚СЂР°', `<div class="palette-options">${Object.entries(themes).map(([id, [title]]) =>
     `<button type="button" class="palette-option" data-action="theme" data-id="${id}" aria-pressed="${active === id}">
     <span class="palette-swatch" data-swatch="${id}" aria-hidden="true"><i></i><i></i><i></i></span>
     <strong>${title}</strong></button>`).join('')}</div>`);
@@ -468,9 +469,9 @@ function openThemes() {
 
 function openCalculator(item) {
   const input = (label, name, value, max, placeholder) => `<label class="field">${label}<input name="${name}" type="number" min="0" max="${max}" step="any" inputmode="decimal" value="${value ?? ''}" placeholder="${placeholder}"></label>`;
-  openModal('Калькулятор прибыли', `<form class="form-grid" id="profit-calculator">
-    ${input('Закупка, ₽', 'cost', item?.cost, 100000000, '4 800')}${input('Продажа, ₽', 'price', item?.price || undefined, 100000000, '7 900')}
-    ${input('Доставка и прочее, ₽', 'extra', 0, 100000000, '0')}${input('Комиссия, %', 'fee', 0, 99.99, '0')}
+  openModal('РљР°Р»СЊРєСѓР»СЏС‚РѕСЂ РїСЂРёР±С‹Р»Рё', `<form class="form-grid" id="profit-calculator">
+    ${input('Р—Р°РєСѓРїРєР°, в‚Ѕ', 'cost', item?.cost, 100000000, '4 800')}${input('РџСЂРѕРґР°Р¶Р°, в‚Ѕ', 'price', item?.price || undefined, 100000000, '7 900')}
+    ${input('Р”РѕСЃС‚Р°РІРєР° Рё РїСЂРѕС‡РµРµ, в‚Ѕ', 'extra', 0, 100000000, '0')}${input('РљРѕРјРёСЃСЃРёСЏ, %', 'fee', 0, 99.99, '0')}
     <div class="calc-result field wide" id="calc-result" aria-live="polite"></div></form>`);
   updateCalculator();
 }
@@ -483,29 +484,29 @@ function updateCalculator() {
   const rate = Number(fee.value) / 100;
   const margin = Number(price.value) * (1 - rate) - invested;
   const breakEven = Math.ceil(invested / (1 - rate));
-  modal.querySelector('#calc-result').innerHTML = `<span>Ожидаемая прибыль</span><strong>${valid && cost.value && price.value ? formatMoney(margin) : '—'}</strong>
-    <span>Цена без убытка ${valid && cost.value ? formatMoney(breakEven) : '—'}</span>`;
+  modal.querySelector('#calc-result').innerHTML = `<span>РћР¶РёРґР°РµРјР°СЏ РїСЂРёР±С‹Р»СЊ</span><strong>${valid && cost.value && price.value ? formatMoney(margin) : 'вЂ”'}</strong>
+    <span>Р¦РµРЅР° Р±РµР· СѓР±С‹С‚РєР° ${valid && cost.value ? formatMoney(breakEven) : 'вЂ”'}</span>`;
 }
 
 function refreshCommands(query = '') {
   const terms = query.toLocaleLowerCase('ru').trim().split(/\s+/).filter(Boolean);
   const matches = (content) => terms.every((term) => content.toLocaleLowerCase('ru').includes(term));
   const categories = [
-    ['Товары', terms.length ? demo.products.filter((item) => matches([item.name, item.brand, item.category, item.size].filter(Boolean).join(' '))).slice(0, 6).map((item) =>
+    ['РўРѕРІР°СЂС‹', terms.length ? demo.products.filter((item) => matches([item.name, item.brand, item.category, item.size].filter(Boolean).join(' '))).slice(0, 6).map((item) =>
       `<button class="command-option" type="button" data-action="product" data-id="${safe(item.id)}">${productImage(item)}<span>${safe(item.name)}</span><small>${productPrice(item)}</small></button>`) : []],
-    ['Действия', quickActions.filter(([label]) => matches(label)).map(([label, action]) =>
+    ['Р”РµР№СЃС‚РІРёСЏ', quickActions.filter(([label]) => matches(label)).map(([label, action]) =>
       `<button class="command-option" type="button" data-action="${action}"><span>${label}</span></button>`)],
-    ['Разделы', Object.entries(sections).filter(([, label]) => matches(label)).map(([id, label]) =>
+    ['Р Р°Р·РґРµР»С‹', Object.entries(sections).filter(([, label]) => matches(label)).map(([id, label]) =>
       `<a class="command-option" href="#${id}"><span>${label}</span></a>`)],
   ];
   modal.querySelector('#command-results').innerHTML = categories.filter(([, items]) => items.length).map(([label, items]) =>
-    `<section class="command-group"><h3>${label}</h3>${items.join('')}</section>`).join('') || '<p class="command-empty">Ничего не найдено</p>';
+    `<section class="command-group"><h3>${label}</h3>${items.join('')}</section>`).join('') || '<p class="command-empty">РќРёС‡РµРіРѕ РЅРµ РЅР°Р№РґРµРЅРѕ</p>';
 }
 
 function openCommands() {
   if (modal.open) return;
-  openModal('Быстрый поиск', `<label class="search-field command-field">
-    <input id="command-query" type="search" aria-label="Поиск товаров, разделов и действий" placeholder="Товар, раздел или действие" autocomplete="off"></label>
+  openModal('Р‘С‹СЃС‚СЂС‹Р№ РїРѕРёСЃРє', `<label class="search-field command-field">
+    <input id="command-query" type="search" aria-label="РџРѕРёСЃРє С‚РѕРІР°СЂРѕРІ, СЂР°Р·РґРµР»РѕРІ Рё РґРµР№СЃС‚РІРёР№" placeholder="РўРѕРІР°СЂ, СЂР°Р·РґРµР» РёР»Рё РґРµР№СЃС‚РІРёРµ" autocomplete="off"></label>
     <div id="command-results" class="command-results" aria-live="polite"></div>
     `, undefined, 'commands');
   refreshCommands();
@@ -554,27 +555,27 @@ function animateProductPhoto(origin, target) {
 }
 
 function form(type, body, label) {
-  return `<form class="form-grid" data-form="${type}">${body}<div class="form-footer"><button type="button" data-action="close" class="button secondary">Отмена</button><button type="submit" class="button primary">${label}</button></div></form>`;
+  return `<form class="form-grid" data-form="${type}">${body}<div class="form-footer"><button type="button" data-action="close" class="button secondary">РћС‚РјРµРЅР°</button><button type="submit" class="button primary">${label}</button></div></form>`;
 }
 
 function addProduct() {
-  openModal('Добавить товар', form('product',
-    field('Название', 'name', { placeholder: 'Nike Tech Fleece', required: true, wide: true }) +
-    field('Бренд', 'brand', { placeholder: 'Nike' }) + field('Категория', 'category', { placeholder: 'Худи' }) +
-    field('Размер', 'size', { placeholder: 'L' }) + field('Состояние', 'condition', { placeholder: 'Отличное' }) +
-    field('Закупка, ₽', 'cost', { type: 'number', required: true }) + field('План продажи, ₽', 'price', { type: 'number' }), 'Сохранить товар'));
+  openModal('Р”РѕР±Р°РІРёС‚СЊ С‚РѕРІР°СЂ', form('product',
+    field('РќР°Р·РІР°РЅРёРµ', 'name', { placeholder: 'Nike Tech Fleece', required: true, wide: true }) +
+    field('Р‘СЂРµРЅРґ', 'brand', { placeholder: 'Nike' }) + field('РљР°С‚РµРіРѕСЂРёСЏ', 'category', { placeholder: 'РҐСѓРґРё' }) +
+    field('Р Р°Р·РјРµСЂ', 'size', { placeholder: 'L' }) + field('РЎРѕСЃС‚РѕСЏРЅРёРµ', 'condition', { placeholder: 'РћС‚Р»РёС‡РЅРѕРµ' }) +
+    field('Р—Р°РєСѓРїРєР°, в‚Ѕ', 'cost', { type: 'number', required: true }) + field('РџР»Р°РЅ РїСЂРѕРґР°Р¶Рё, в‚Ѕ', 'price', { type: 'number' }), 'РЎРѕС…СЂР°РЅРёС‚СЊ С‚РѕРІР°СЂ'));
 }
 
 function showProduct(product, origin) {
   const sold = product.status === 'sold';
-  const price = sold ? formatMoney(product.soldFor) : product.price ? formatMoney(product.price) : 'Не указана';
-  const details = [product.brand, product.category, product.size].filter(Boolean).join(' · ');
+  const price = sold ? formatMoney(product.soldFor) : product.price ? formatMoney(product.price) : 'РќРµ СѓРєР°Р·Р°РЅР°';
+  const details = [product.brand, product.category, product.size].filter(Boolean).join(' В· ');
   openModal(product.name, `${productImage(product, 'detail-img')}<div class="detail-body">
-    <div class="detail-heading"><span class="item-state">${sold ? 'Продан' : 'В наличии'}</span>${details ? `<p>${safe(details)}</p>` : ''}</div>
-    <dl class="detail-values"><div><dt>Закупка</dt><dd>${formatMoney(product.cost)}</dd></div>
-    <div><dt>${sold ? 'Цена продажи' : 'План продажи'}</dt><dd>${price}</dd></div>
-    ${product.condition ? `<div><dt>Состояние</dt><dd>${safe(product.condition)}</dd></div>` : ''}</dl>
-    ${!sold ? `<div class="form-footer"><button class="button secondary" type="button" data-action="product-calc" data-id="${safe(product.id)}">Рассчитать прибыль</button><button class="button primary" type="button" data-action="sell" data-id="${safe(product.id)}">Отметить продажу</button></div>` : ''}</div>`, origin);
+    <div class="detail-heading"><span class="item-state">${sold ? 'РџСЂРѕРґР°РЅ' : 'Р’ РЅР°Р»РёС‡РёРё'}</span>${details ? `<p>${safe(details)}</p>` : ''}</div>
+    <dl class="detail-values"><div><dt>Р—Р°РєСѓРїРєР°</dt><dd>${formatMoney(product.cost)}</dd></div>
+    <div><dt>${sold ? 'Р¦РµРЅР° РїСЂРѕРґР°Р¶Рё' : 'РџР»Р°РЅ РїСЂРѕРґР°Р¶Рё'}</dt><dd>${price}</dd></div>
+    ${product.condition ? `<div><dt>РЎРѕСЃС‚РѕСЏРЅРёРµ</dt><dd>${safe(product.condition)}</dd></div>` : ''}</dl>
+    ${!sold ? `<div class="form-footer"><button class="button secondary" type="button" data-action="product-calc" data-id="${safe(product.id)}">Р Р°СЃСЃС‡РёС‚Р°С‚СЊ РїСЂРёР±С‹Р»СЊ</button><button class="button primary" type="button" data-action="sell" data-id="${safe(product.id)}">РћС‚РјРµС‚РёС‚СЊ РїСЂРѕРґР°Р¶Сѓ</button></div>` : ''}</div>`, origin);
 }
 
 function saveForm(event) {
@@ -593,21 +594,21 @@ function saveForm(event) {
     demo.products = [{ ...fields, id: makeID(), cost: Number(fields.cost), price: Number(fields.price), status: 'stock' }, ...demo.products];
     warehouseQuery = '';
     warehouseStatus = 'all';
-    message = 'Товар добавлен на демо-склад';
+    message = 'РўРѕРІР°СЂ РґРѕР±Р°РІР»РµРЅ РЅР° РґРµРјРѕ-СЃРєР»Р°Рґ';
   } else if (type === 'sale') {
     const product = demo.products.find((item) => item.id === fields.id);
     if (!product || product.status !== 'stock') return;
     product.status = 'sold';
     product.soldFor = Number(fields.amount);
-    message = 'Продажа записана';
+    message = 'РџСЂРѕРґР°Р¶Р° Р·Р°РїРёСЃР°РЅР°';
   } else if (type === 'search') {
     if (!fields.query) { element.elements.query.focus(); return; }
-    demo.searches.unshift({ id: makeID(), query: fields.query, region: fields.region || 'Вся Россия', cap: Number(fields.cap) });
-    message = 'Поиск сохранён';
+    demo.searches.unshift({ id: makeID(), query: fields.query, region: fields.region || 'Р’СЃСЏ Р РѕСЃСЃРёСЏ', cap: Number(fields.cap) });
+    message = 'РџРѕРёСЃРє СЃРѕС…СЂР°РЅС‘РЅ';
   } else if (type === 'expense') {
     if (!fields.title) { element.elements.title.focus(); return; }
     demo.expenses.unshift({ title: fields.title, amount: Number(fields.amount) });
-    message = 'Расход записан';
+    message = 'Р Р°СЃС…РѕРґ Р·Р°РїРёСЃР°РЅ';
   }
   persist();
   modal.close();
@@ -670,19 +671,19 @@ function handleAction(event) {
     const product = demo.products.find((item) => item.id === id);
     if (!product) return;
     if (action === 'product') showProduct(product, button.querySelector('.product-img'));
-    else openModal('Отметить продажу', form('sale', `<input type="hidden" name="id" value="${safe(id)}">` +
-      field('Цена продажи, ₽', 'amount', { type: 'number', required: true, wide: true }), 'Записать продажу'));
+    else openModal('РћС‚РјРµС‚РёС‚СЊ РїСЂРѕРґР°Р¶Сѓ', form('sale', `<input type="hidden" name="id" value="${safe(id)}">` +
+      field('Р¦РµРЅР° РїСЂРѕРґР°Р¶Рё, в‚Ѕ', 'amount', { type: 'number', required: true, wide: true }), 'Р—Р°РїРёСЃР°С‚СЊ РїСЂРѕРґР°Р¶Сѓ'));
   } else if (action === 'add-search') {
-    openModal('Новый поиск', form('search', field('Запрос', 'query', { placeholder: 'Nike Tech Fleece', value: marketSearch.query, required: true, wide: true }) +
-      field('Регион', 'region', { placeholder: 'Вся Россия', value: marketSearch.region }) + field('Цена до, ₽', 'cap', { type: 'number', value: marketSearch.cap || '' }), 'Сохранить поиск'));
+    openModal('РќРѕРІС‹Р№ РїРѕРёСЃРє', form('search', field('Р—Р°РїСЂРѕСЃ', 'query', { placeholder: 'Nike Tech Fleece', value: marketSearch.query, required: true, wide: true }) +
+      field('Р РµРіРёРѕРЅ', 'region', { placeholder: 'Р’СЃСЏ Р РѕСЃСЃРёСЏ', value: marketSearch.region }) + field('Р¦РµРЅР° РґРѕ, в‚Ѕ', 'cap', { type: 'number', value: marketSearch.cap || '' }), 'РЎРѕС…СЂР°РЅРёС‚СЊ РїРѕРёСЃРє'));
   } else if (action === 'remove-search') {
     demo.searches = demo.searches.filter((item) => item.id !== id);
     persist();
     render();
-    notify('Поиск удалён');
+    notify('РџРѕРёСЃРє СѓРґР°Р»С‘РЅ');
   } else if (action === 'expense') {
-    openModal('Новый расход', form('expense', field('Описание', 'title', { placeholder: 'Доставка или упаковка', required: true, wide: true }) +
-      field('Сумма, ₽', 'amount', { type: 'number', required: true, wide: true }), 'Записать расход'));
+    openModal('РќРѕРІС‹Р№ СЂР°СЃС…РѕРґ', form('expense', field('РћРїРёСЃР°РЅРёРµ', 'title', { placeholder: 'Р”РѕСЃС‚Р°РІРєР° РёР»Рё СѓРїР°РєРѕРІРєР°', required: true, wide: true }) +
+      field('РЎСѓРјРјР°, в‚Ѕ', 'amount', { type: 'number', required: true, wide: true }), 'Р—Р°РїРёСЃР°С‚СЊ СЂР°СЃС…РѕРґ'));
   }
 }
 

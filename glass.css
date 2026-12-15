@@ -12,6 +12,15 @@
   --clear-rim: #ffffffe8;
 }
 
+:root[data-theme="mono"] {
+  --clear-rim: #ffffff70;
+  --dock-backdrop: linear-gradient(170deg, #f3f3f3e0, #cdcdcdbc);
+  --dock-ink: #252525;
+  --dock-shadow-color: #0000002e;
+  --dock-active-shadow: #00000028;
+  --dock-button-shadow: #00000014;
+}
+
 :is(.button, .icon-button, .account, .top-search, .theme-button, .quick-action, .filter, .segmented button, .palette-option) {
   --control-surface: var(--clear-surface);
   --control-line: var(--clear-line);
@@ -107,7 +116,7 @@ dialog::backdrop {
     background: transparent;
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
-    box-shadow: 0 6px 22px #1f19152e;
+    box-shadow: 0 6px 22px var(--dock-shadow-color, #1f19152e);
   }
   .mobile-nav::after {
     content: '';
@@ -116,7 +125,7 @@ dialog::backdrop {
     inset: 0;
     border-radius: inherit;
     pointer-events: none;
-    background: linear-gradient(170deg, #f5f2ede0, #d7d2c8bc);
+    background: var(--dock-backdrop, linear-gradient(170deg, #f5f2ede0, #d7d2c8bc));
     box-shadow: inset 0 1px 0 #fff9, inset 0 -1px 0 #ffffff46;
     -webkit-backdrop-filter: blur(20px) saturate(115%);
     backdrop-filter: blur(20px) saturate(115%);
@@ -124,8 +133,8 @@ dialog::backdrop {
   .mobile-nav::before {
     top: calc((100% - var(--nav-circle)) / 2);
     height: var(--nav-circle);
-    background: radial-gradient(circle closest-side, #41413f 98%, transparent);
-    filter: drop-shadow(0 2px 4px #22201c28);
+    background: radial-gradient(circle closest-side, var(--dock-button-active) 98%, transparent);
+    filter: drop-shadow(0 2px 4px var(--dock-active-shadow, #22201c28));
     transition: transform 310ms cubic-bezier(.25, .65, .25, 1), opacity 130ms ease-out;
   }
   .mobile-nav.is-dragging::before {
@@ -134,7 +143,7 @@ dialog::backdrop {
   .mobile-nav .nav-link {
     position: relative;
     min-height: calc(var(--nav-circle) + 8px);
-    color: #252523;
+    color: var(--dock-ink, #252523);
   }
   .mobile-nav .nav-link::before {
     content: '';
@@ -145,12 +154,12 @@ dialog::backdrop {
     aspect-ratio: 1;
     border-radius: 50%;
     transform: translate(-50%, -50%);
-    background: linear-gradient(155deg, #fffefa, #f0eee9);
-    box-shadow: inset 0 1px 0 #fff, 0 2px 6px #38342a14;
+    background: linear-gradient(155deg, var(--dock-button-light), var(--dock-button-base));
+    box-shadow: inset 0 1px 0 #fff, 0 2px 6px var(--dock-button-shadow, #38342a14);
     pointer-events: none;
   }
   .mobile-nav .nav-link:is([aria-current="page"], [data-preview]) { color: #fff; }
-  .mobile-nav.is-dragging .nav-link:not([data-preview]) { color: #252523; }
+  .mobile-nav.is-dragging .nav-link:not([data-preview]) { color: var(--dock-ink, #252523); }
 }
 
 @media (prefers-reduced-motion: reduce) {
