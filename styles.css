@@ -24,6 +24,9 @@
 *, *::before, *::after { box-sizing: border-box; }
 body { margin: 0; min-width: 290px; }
 button, input { font: inherit; }
+input[type="number"] { appearance: textfield; }
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 button { cursor: pointer; }
 a { color: inherit; text-decoration: none; }
 :where(button, a, input):focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
@@ -225,7 +228,7 @@ dialog::backdrop { background: #07080cc0; }
     display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); position: fixed; isolation: isolate; z-index: 8;
     inset: auto max(6px, env(safe-area-inset-right)) calc(7px + env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left));
     padding: var(--nav-pad); background: var(--glass); backdrop-filter: blur(20px); border: 1px solid var(--line);
-    border-radius: 28px; box-shadow: 0 9px 20px var(--float-shadow); touch-action: pinch-zoom;
+    border-radius: 28px; box-shadow: 0 9px 20px var(--float-shadow); touch-action: none;
     -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
   }
   .mobile-nav::before {

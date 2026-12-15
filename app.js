@@ -96,7 +96,7 @@ function profit() {
 
 const botURL = 'https://t.me/ArchiveHunter_Astrakhan_bot';
 const navigation = [...document.querySelectorAll('#desktop-nav, #mobile-nav')];
-let navLens;
+let syncMobileNav;
 const warehouseFilters = [['all', 'Все товары'], ['stock', 'В наличии'], ['sold', 'Проданы']];
 const navSymbols = {
   overview: '<path d="M2.8 11.3 11 4a1.5 1.5 0 0 1 2 0l8.2 7.3" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M5.2 12.2 12 6.3l6.8 5.9v6.9a1.6 1.6 0 0 1-1.6 1.6H14v-5.3h-4v5.3H6.8a1.6 1.6 0 0 1-1.6-1.6z" fill="currentColor"/>',
@@ -121,80 +121,84 @@ function makeNav() {
       `<svg class="nav-symbol" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${navSymbols[id]}</svg>`;
     return `<a class="nav-link" href="#${id}" aria-label="${label}" title="${label}" draggable="false">${symbol}</a>`;
   }).join('');
-  if (typeof mountNavLens === 'function') navLens = mountNavLens(mobile, reducedMotion);
-  enableNavDrag(mobile);
+  const lens = typeof mountNavLens === 'function' ? mountNavLens(mobile, reducedMotion) : undefined;
+  syncMobileNav = enableNavDrag(mobile, lens);
 }
 
-function enableNavDrag(nav) {
+function enableNavDrag(nav, lens) {
   const links = [...nav.querySelectorAll('a')];
+  const last = links.length - 1;
   let gesture;
   let ignoreClick = false;
 
-  function snapAt(clientX) {
-    const { centers, offset, x } = gesture;
-    const center = Math.min(centers.at(-1), Math.max(centers[0], clientX - offset));
-    const right = centers.findIndex((value) => value >= center);
-    if (right === 0) return { position: 0, index: 0 };
-    const left = right - 1;
-    const fraction = (center - centers[left]) / (centers[right] - centers[left]);
-    const index = fraction > 0.5 || (fraction === 0.5 && clientX > x) ? right : left;
-    return { position: left + fraction, index };
+  function positionAt(clientX) {
+    return Math.max(0, Math.min(last, (clientX - gesture.firstCenter) / gesture.spacing));
+  }
+
+  function startsDrag(event) {
+    const horizontal = Math.abs(event.clientX - gesture.x);
+    return horizontal >= 6 && horizontal >= Math.abs(event.clientY - gesture.y);
   }
 
   function select(index) {
     nav.style.setProperty('--current', index);
     nav.classList.add('has-current');
-    navLens?.settle(index);
+    lens?.settle(index);
     location.hash = links[index].hash;
   }
 
   nav.addEventListener('pointerdown', (event) => {
     if (!event.isPrimary || event.button !== 0) return;
     ignoreClick = false;
-    const link = event.target.closest('a');
-    if (!link) return;
-    const centers = links.map((item) => {
+    if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+    const center = (item) => {
       const bounds = item.getBoundingClientRect();
       return bounds.left + bounds.width / 2;
-    });
-    gesture = { id: event.pointerId, x: event.clientX, y: event.clientY, centers, offset: event.clientX - centers[links.indexOf(link)], preview: null };
-    link.setPointerCapture(event.pointerId);
-    navLens?.press();
+    };
+    const firstCenter = center(links[0]);
+    const spacing = (center(links[last]) - firstCenter) / last;
+    if (!spacing) return;
+    gesture = { id: event.pointerId, x: event.clientX, y: event.clientY, firstCenter, spacing, dragging: false };
+    const capture = event.target.closest('a') || nav;
+    capture.setPointerCapture(event.pointerId);
+    lens?.press();
   });
 
   nav.addEventListener('pointermove', (event) => {
     if (gesture?.id !== event.pointerId) return;
-    if (!gesture.preview) {
-      if (Math.abs(event.clientX - gesture.x) < 6) return;
+    if (!gesture.dragging) {
+      if (!startsDrag(event)) return;
+      gesture.dragging = true;
       nav.classList.add('is-dragging');
     }
-    const target = snapAt(event.clientX);
-    gesture.preview = target;
-    nav.style.setProperty('--drag-position', target.position);
-    navLens?.follow(target.position);
-    links.forEach((link, index) => link.toggleAttribute('data-preview', index === target.index));
+    const position = positionAt(event.clientX);
+    nav.style.setProperty('--drag-position', position);
+    lens?.follow(position);
+    links.forEach((link, index) => link.toggleAttribute('data-preview', index === Math.round(position)));
   });
 
   function finish(event, released) {
     if (gesture?.id !== event.pointerId) return;
-    const horizontal = released && Math.abs(event.clientX - gesture.x) >= 6;
-    const target = released && (horizontal || gesture.preview) ? snapAt(event.clientX) : gesture.preview;
-    const moved = target || (released && Math.abs(event.clientY - gesture.y) >= 6);
+    const dragging = released && (gesture.dragging || startsDrag(event));
+    const position = dragging ? positionAt(event.clientX) : null;
+    ignoreClick = gesture.dragging || dragging || (released && Math.abs(event.clientY - gesture.y) >= 6);
     gesture = undefined;
-    ignoreClick = Boolean(moved);
-    if (target) select(target.index);
-    else navLens?.release();
     nav.classList.remove('is-dragging');
     nav.style.removeProperty('--drag-position');
     links.forEach((link) => link.removeAttribute('data-preview'));
+    if (position === null) {
+      lens?.settle(links.findIndex((link) => link.hash === `#${route()}`));
+      return;
+    }
+    lens?.follow(position);
+    select(Math.round(position));
   }
 
   nav.addEventListener('pointerup', (event) => finish(event, true));
   nav.addEventListener('pointercancel', (event) => finish(event, false));
   nav.addEventListener('lostpointercapture', (event) => finish(event, false));
-  nav.addEventListener('keydown', () => { ignoreClick = false; });
   nav.addEventListener('click', (event) => {
-    if (ignoreClick) {
+    if (ignoreClick && event.detail > 0) {
       event.preventDefault();
       ignoreClick = false;
       return;
@@ -204,6 +208,10 @@ function enableNavDrag(nav) {
     event.preventDefault();
     select(links.indexOf(link));
   });
+
+  return (index) => {
+    if (!gesture) lens?.settle(index);
+  };
 }
 
 function updateNavigation(id) {
@@ -219,7 +227,7 @@ function updateNavigation(id) {
     });
     nav.classList.toggle('has-current', currentIndex !== -1);
     if (currentIndex !== -1) nav.style.setProperty('--current', currentIndex);
-    if (nav.id === 'mobile-nav') navLens?.settle(currentIndex);
+    if (nav.id === 'mobile-nav') syncMobileNav(currentIndex);
   });
   const planLink = document.querySelector('.rail-link[href="#plan"]');
   if (id === 'plan') planLink.setAttribute('aria-current', 'page');

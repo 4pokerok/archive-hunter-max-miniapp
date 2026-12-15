@@ -204,9 +204,6 @@ dialog { border-radius: 26px; }
 .market-bot .button { margin-top: 10px; }
 .record-actions { display: flex; gap: 4px; }
 .record.listing > .product-img { width: 43px; aspect-ratio: 1; border-radius: 10px; }
-#profit-calculator input[type="number"] { appearance: textfield; }
-#profit-calculator input[type="number"]::-webkit-inner-spin-button,
-#profit-calculator input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 .calc-result { padding: 16px; background: var(--panel-tint); border: 1px solid var(--line); border-radius: 16px; }
 .calc-result strong { color: var(--lime); padding-block: 4px; }
 .palette-options { display: grid; gap: 8px; }

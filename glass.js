@@ -53,6 +53,7 @@ function liquidOutline(left, right) {
 }
 
 function mountNavLens(nav, reducedMotion) {
+  if (!CSS.supports('clip-path', 'path("M 0 0 L 1 1")')) return;
   const carrier = document.createElement('span');
   carrier.className = 'nav-droplet';
   carrier.setAttribute('aria-hidden', 'true');
@@ -167,11 +168,6 @@ function mountNavLens(nav, reducedMotion) {
   return {
     press() {
       pressed = true;
-      animate();
-    },
-    release() {
-      pressed = false;
-      tracking = false;
       animate();
     },
     follow(next) {
