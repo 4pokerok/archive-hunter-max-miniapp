@@ -6,8 +6,8 @@ const numberGame = (() => {
   const regions = ['30', '77', '78', '93', '99', '116', '123', '150', '196', '777'];
   const maxRolls = 4;
   const maxHolds = 3;
-  const reelDuration = 340;
-  const reelDelay = 58;
+  const reelDuration = 360;
+  const reelDelay = 68;
   const digits = '0123456789';
   const sample = { symbols: ['М', '3', '1', '7', 'К', 'Т'], region: '77', held: [] };
   const digitValues = (plate) => plate.symbols.slice(1, 4).map(Number);
@@ -52,6 +52,13 @@ const numberGame = (() => {
     master: ['Монолит', 'М555ММ', 600, (plate) => distinct(digitValues(plate)) === 1 && distinct(letterValues(plate)) === 1, 'legendary'],
   };
   const tiers = { unusual: 'Необычный', rare: 'Редкий', epic: 'Эпический', legendary: 'Легендарный' };
+  const effects = {
+    unusual: { example: ['Х', '3', '4', '3', 'О', 'В'], notes: [440, 587] },
+    rare: { example: ['К', '4', '5', '6', 'А', 'Е'], notes: [392, 587, 784] },
+    epic: { example: ['М', '5', '5', '5', 'К', 'Т'], notes: [349, 523, 698, 880] },
+    legendary: { example: ['А', '7', '7', '7', 'А', 'А'], notes: [262, 392, 523, 659, 1047] },
+  };
+  const tierOrder = Object.keys(tiers);
   const upgrades = {
     luck: { name: 'Чутьё', costs: [3, 5, 8], levels: [20, 35, 50], short: 'Шанс докрутить до задания' },
     rare: { name: 'Магнит редкостей', costs: [4, 6, 9], levels: [15, 25, 40], short: 'Шанс повысить редкость' },
@@ -87,7 +94,7 @@ const numberGame = (() => {
     return {
       deck: [easy[0], middle[0], easy[1], middle[1], ...late],
       round: 0, plate: plateRoll(undefined, random), rolls: capacity, capacity,
-      score: 0, streak: 0, completed: 0, phase: 'round', result: null,
+      reserve: null, score: 0, streak: 0, completed: 0, phase: 'round', result: null,
     };
   }
 
@@ -102,6 +109,20 @@ const numberGame = (() => {
 
   function rarityScore(plate) {
     return rareTypes(plate).reduce((sum, id) => sum + trophies[id][2], 0);
+  }
+
+  function topTrophy(ids) {
+    return ids.reduce((best, id) => {
+      const current = trophies[id];
+      return !best || tierOrder.indexOf(current[4]) > tierOrder.indexOf(best[4]) ||
+        (current[4] === best[4] && current[2] > best[2]) ? current : best;
+    }, null);
+  }
+
+  function reservePlate(run) {
+    if (!contracts[run.deck[run.round]][3](run.plate)) return run.reserve;
+    if (run.reserve && rarityScore(run.reserve) >= rarityScore(run.plate)) return run.reserve;
+    return { ...run.plate, held: [] };
   }
 
   function oneSymbolVariants(plate) {
@@ -154,7 +175,7 @@ const numberGame = (() => {
     const completed = run.completed + Number(accepted);
     const creditReward = Number(accepted) + Number(earned.length > 0) +
       Number(run.round + 1 === run.deck.length && completed >= 4);
-    return { ...run, score: run.score + points, streak, completed,
+    return { ...run, reserve: null, score: run.score + points, streak, completed,
       phase: 'result', result: { accepted, base, fuel, combo, rare, points, earned, creditReward } };
   }
 
@@ -196,10 +217,13 @@ const numberGame = (() => {
       saved = {};
     }
     const nonnegative = (value) => Number.isSafeInteger(value) && value >= 0 ? value : 0;
+    const run = validRun(saved.run) ? saved.run : null;
+    if (run && (!validPlate(run.reserve) || !contracts[run.deck[run.round]][3](run.reserve))) run.reserve = null;
     return {
-      run: validRun(saved.run) ? saved.run : null,
+      run,
       record: nonnegative(saved.record),
       credits: nonnegative(saved.credits),
+      sound: saved.sound !== false,
       levels: Object.fromEntries(Object.entries(upgrades).map(([id, value]) =>
         [id, Math.min(nonnegative(saved.levels?.[id]), value.costs.length)])),
       garage: Object.fromEntries(Object.keys(trophies).filter((id) => validPlate(saved.garage?.[id]))
@@ -210,17 +234,72 @@ const numberGame = (() => {
   const progress = restore();
   let mode = 'sprint';
   let generator = plateRoll();
+  let effectPreview = null;
   let notice = '';
-  let animationId = 0;
+  let cancelSpin = null;
+  let soundContext;
+  let soundOutput;
   const scoreText = (score) => new Intl.NumberFormat('ru-RU').format(score);
 
   function storeGame() {
     try { localStorage.setItem(storageKey, JSON.stringify(progress)); } catch {}
   }
 
+  function unlockAudio() {
+    if (!progress.sound) return;
+    const Audio = window.AudioContext || window.webkitAudioContext;
+    if (!Audio) return;
+    try {
+      if (!soundContext) {
+        soundContext = new Audio();
+        soundOutput = soundContext.createGain();
+        soundOutput.gain.value = .6;
+        soundOutput.connect(soundContext.destination);
+      }
+      if (soundContext.state !== 'running') return soundContext.resume().catch(() => {});
+    } catch {}
+  }
+
+  function tone(start, frequency, duration, volume, type = 'sine', ending = frequency) {
+    const voice = soundContext.createOscillator();
+    const envelope = soundContext.createGain();
+    voice.type = type;
+    voice.frequency.setValueAtTime(frequency, start);
+    voice.frequency.exponentialRampToValueAtTime(ending, start + duration);
+    envelope.gain.setValueAtTime(.0001, start);
+    envelope.gain.exponentialRampToValueAtTime(volume, start + .006);
+    envelope.gain.exponentialRampToValueAtTime(.0001, start + duration);
+    voice.connect(envelope).connect(soundOutput);
+    voice.start(start);
+    voice.stop(start + duration);
+  }
+
+  function canPlay() {
+    return progress.sound && soundContext?.state === 'running' && !document.hidden;
+  }
+
+  function playStop(index) {
+    if (!canPlay()) return;
+    const at = soundContext.currentTime;
+    const digit = index >= 1 && index <= 3;
+    tone(at, 560 + 95 * index, .042, digit ? .14 : .085, 'triangle', 145 + 25 * index);
+    tone(at, 1570 + index * 73, .018, digit ? .07 : .04, 'sine', 580);
+  }
+
+  function playReveal(tier) {
+    if (!tier || !canPlay()) return;
+    const start = soundContext.currentTime + .055;
+    const { notes } = effects[tier];
+    notes.forEach((note, index) => {
+      const at = start + index * .078;
+      tone(at, note, .21 + index * .025, .09, 'triangle');
+      tone(at, note * 2, .14, .025);
+    });
+  }
+
   function reelMarkup(from, to, index) {
-    const strip = [from, ...Array.from({ length: 3 }, () => choose(alphabet(index), Math.random)), to];
-    return `<span class="plate-reel-window" aria-hidden="true"><span class="plate-reel-tape">
+    const strip = [from, ...Array.from({ length: 4 }, () => choose(alphabet(index), Math.random)), to];
+    return `<span class="plate-reel-window" aria-hidden="true"><span class="plate-reel-tape" data-reel="${index}">
       ${strip.map((character) => `<span>${character}</span>`).join('')}</span></span>`;
   }
 
@@ -243,6 +322,17 @@ const numberGame = (() => {
 
   function button(action, label, style = '', disabled = false) {
     return `<button type="button" class="plate-button ${style}" data-plate-action="${action}" ${disabled ? 'disabled' : ''}>${label}</button>`;
+  }
+
+  function plateDisplay(plate, controls, previous, reveal) {
+    const top = !previous && topTrophy(rareTypes(plate));
+    const tier = top?.[4];
+    const decoration = reveal && tier ? '<span class="plate-beam" aria-hidden="true"></span><span class="plate-flare" aria-hidden="true"></span>' : '';
+    return `<div class="plate-display${tier ? ` plate-tier-${tier}` : ''}${decoration ? ` plate-drop plate-drop-${tier}` : ''}">
+      <div class="plate-frame">${plateMarkup(plate, controls, previous)}${decoration}</div>
+      <div class="plate-readout" role="status">${previous ? 'Прокрутка…' :
+        top ? `<strong>${top[0]}</strong> <span>${tiers[tier]}</span>` : ''}</div>
+    </div>`;
   }
 
   function tabsMarkup() {
@@ -281,7 +371,7 @@ const numberGame = (() => {
     return `<section class="plate-stage plate-result">
       <h2>${result.accepted ? 'Номер принят' : 'Задание пропущено'}</h2>
       ${plateMarkup(run.plate)}
-      ${result.accepted ? `<div class="plate-score"><p class="plate-prize">+${scoreText(result.points)}</p>${result.creditReward ? `<span>+${result.creditReward} жет.</span>` : ''}</div>
+      ${result.accepted ? `<div class="plate-score"><p class="plate-prize">+${scoreText(result.points)}</p>${result.creditReward ? `<span>+${result.creditReward} жет.</span>` : ''}${result.newFinds ? '<span>Пополнение гаража</span>' : ''}</div>
         ${details.length ? `<p class="plate-guide">${details.join(' · ')}</p>` : ''}` :
         result.creditReward ? `<p class="plate-guide">Бонус за заезд +${result.creditReward} жет.</p>` : ''}
       ${trophyBadges(result.earned)}
@@ -296,45 +386,66 @@ const numberGame = (() => {
     }).join('')}</div>` : '';
   }
 
-  function sprintMarkup(previous) {
+  function canUseReserve(run) {
+    return run.reserve && (!contracts[run.deck[run.round]][3](run.plate) ||
+      rarityScore(run.reserve) > rarityScore(run.plate));
+  }
+
+  function sprintMarkup(previous, reveal) {
     const run = progress.run;
     if (!run || run.phase === 'finished') return idleMarkup(run);
     if (run.phase === 'result') return statusCards(run) + resultMarkup(run);
     const [title, rule, points, matches] = contracts[run.deck[run.round]];
     const ready = !previous && matches(run.plate);
-    const rare = previous ? [] : rareTypes(run.plate);
-    const status = previous ? 'Прокрутка…' : ready ? 'Номер подходит' : run.rolls === 0 ? 'Прокрутки закончились' : '';
-    return statusCards(run) + `<section class="plate-stage${ready ? ' plate-ready' : ''}">
+    const reserve = canUseReserve(run);
+    const status = ready ? 'Номер подходит' : run.rolls === 0 ? 'Прокрутки закончились' : '';
+    return statusCards(run) + `<section class="plate-stage plate-driving${ready ? ' plate-ready' : ''}">
       <div class="plate-contract"><div><h2>${title}</h2><p>${rule}</p></div><strong>+${points}</strong></div>
-      ${plateMarkup(run.plate, !!run.rolls, previous)}
-      ${trophyBadges(rare)}
-      <div class="plate-stage-footer"><p class="plate-guide" role="status">${previous ? status : [notice, status].filter(Boolean).join(' · ')}</p><small>${run.plate.held.length}/${maxHolds} удержано</small></div>
+      ${plateDisplay(run.plate, !!run.rolls, previous, reveal)}
+      <div class="plate-stage-footer"><p class="plate-guide" role="status">${previous ? '' : [notice, status].filter(Boolean).join(' · ')}</p><small>${run.plate.held.length}/${maxHolds} удержано</small></div>
       <div class="plate-actions">
-        ${button('roll', 'Прокрутить', 'plate-secondary', run.rolls === 0 || !!previous)}<span class="plate-fuel" role="img" aria-label="Осталось прокруток — ${run.rolls}">${Array.from({ length: run.capacity ?? maxRolls }, (_, i) => `<i class="${i < run.rolls ? 'charged' : ''}" aria-hidden="true"></i>`).join('')}</span>
+        <button type="button" class="plate-button plate-roll" data-plate-action="roll" ${run.rolls === 0 || previous ? 'disabled' : ''}>
+          Прокрутить <span class="plate-fuel" role="img" aria-label="Осталось прокруток — ${run.rolls}">${Array.from({ length: run.capacity ?? maxRolls }, (_, i) => `<i class="${i < run.rolls ? 'charged' : ''}" aria-hidden="true"></i>`).join('')}</span>
+        </button>
         ${button('bank', 'Сдать номер', 'plate-primary', !ready)}
         ${button('skip', 'Пропустить', 'plate-link', !!previous)}
       </div>
+      ${run.reserve ? `<div class="plate-reserve"><div><small>Запасной номер</small><strong>${formatPlate(run.reserve)}</strong></div>
+        ${button('reserve', 'Сдать запасной', 'plate-secondary', !reserve || !!previous)}</div>` : ''}
     </section>`;
   }
 
-  function generatorMarkup(previous) {
-    return `<section class="plate-stage plate-intro">
-      ${plateMarkup(generator, true, previous)}
-      ${previous ? '' : trophyBadges(rareTypes(generator))}
-      <div class="plate-stage-footer"><p class="plate-guide" role="status">${previous ? 'Прокрутка…' : notice}</p><small>${generator.held.length}/${maxHolds} удержано</small></div>
+  function generatorMarkup(previous, reveal) {
+    return `<section class="plate-stage plate-driving">
+      ${plateDisplay(generator, true, previous, reveal)}
+      <div class="plate-stage-footer"><p class="plate-guide" role="status">${notice}</p><small>${generator.held.length}/${maxHolds} удержано</small></div>
       <div class="plate-actions">${button('generate', 'Сгенерировать', 'plate-primary', !!previous)}${button('region', 'Другой регион', 'plate-secondary', !!previous)}</div>
     </section>`;
   }
 
-  function garageMarkup() {
+  function garageMarkup(reveal) {
+    const preview = effectPreview ? { symbols: effects[effectPreview].example, region: '777', held: [] } : null;
+    const entries = Object.entries(trophies);
     return `<section class="plate-stage plate-garage">
       <div class="plate-contract"><h2>Коллекция</h2><strong>${Object.keys(progress.garage).length} / ${Object.keys(trophies).length}</strong></div>
-      <ul class="plate-collection">${Object.entries(trophies).map(([id, [title, example, bonus, , tier]]) => {
-        const plate = progress.garage[id];
-        return `<li class="plate-tier-${tier}${plate ? ' plate-collected' : ''}">
-          <strong>${title}</strong><span>${plate ? formatPlate(plate) : example}</span>
-          <small>${tiers[tier]} · ${plate ? 'В гараже' : `+${bonus}`}</small></li>`;
-      }).join('')}</ul>
+      <div class="plate-showroom">
+        <h3>Эффекты выпадения</h3>
+        <div class="plate-effect-buttons">${tierOrder.map((tier) => `<button type="button" class="plate-button plate-tier-${tier}"
+          data-plate-action="preview" data-tier="${tier}" aria-pressed="${tier === effectPreview}">${tiers[tier]}</button>`).join('')}</div>
+        ${preview ? plateDisplay(preview, false, null, reveal) : ''}
+      </div>
+      ${tierOrder.map((tier) => {
+        const group = entries.filter(([, trophy]) => trophy[4] === tier);
+        const collected = group.filter(([id]) => progress.garage[id]).length;
+        return `<section class="plate-garage-group plate-tier-${tier}">
+          <h3>${tiers[tier]} <small>${collected}/${group.length}</small></h3>
+          <ul class="plate-collection">${group.map(([id, [title, example, bonus]]) => {
+            const plate = progress.garage[id];
+            return `<li${plate ? ' class="plate-collected"' : ''}>
+              <strong>${title}</strong><span>${plate ? formatPlate(plate) : example}</span>
+              <small>${plate ? 'В гараже' : `+${bonus} очков`}</small></li>`;
+          }).join('')}</ul></section>`;
+      }).join('')}
     </section>`;
   }
 
@@ -356,11 +467,13 @@ const numberGame = (() => {
     </section>`;
   }
 
-  function content(previous = null) {
-    const body = mode === 'sprint' ? sprintMarkup(previous) : mode === 'generator' ? generatorMarkup(previous) :
-      mode === 'tuning' ? tuningMarkup() : garageMarkup();
+  function content(previous = null, reveal = false) {
+    const body = mode === 'sprint' ? sprintMarkup(previous, reveal) : mode === 'generator' ? generatorMarkup(previous, reveal) :
+      mode === 'tuning' ? tuningMarkup() : garageMarkup(reveal);
     return `<header class="plate-header"><h1>Номерной заезд</h1><div class="plate-wallet">
-      <p>Рекорд <strong>${scoreText(progress.record)}</strong></p><p>Жетоны <strong>${scoreText(progress.credits)}</strong></p></div></header>${tabsMarkup()}${body}`;
+      <p>Рекорд <strong>${scoreText(progress.record)}</strong></p><p>Жетоны <strong>${scoreText(progress.credits)}</strong></p>
+      <button type="button" class="plate-sound" data-plate-action="sound" aria-pressed="${progress.sound}">Звук</button>
+      </div></header>${tabsMarkup()}${body}`;
   }
 
   function view() {
@@ -383,29 +496,54 @@ const numberGame = (() => {
     return maxRolls + (upgrades.rolls.levels[progress.levels.rolls - 1] || 0);
   }
 
-  function paint(root, selector, previous) {
+  function paint(root, selector, previous, reveal = false) {
     const focusControl = () => {
       const control = root.querySelector(selector);
       (control && !control.disabled ? control : root).focus({ preventScroll: true });
     };
-    if (!previous || (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches)) {
-      root.innerHTML = content();
+    if (!previous) {
+      root.innerHTML = content(null, reveal);
       focusControl();
       return;
     }
 
-    const marker = String(++animationId);
-    root.dataset.spinning = marker;
+    cancelSpin?.();
+    root.dataset.spinning = '';
     root.innerHTML = content(previous);
-    root.focus({ preventScroll: true });
-    const last = previous.symbols.map((_, index) => index).filter((index) => !previous.held.includes(index)).at(-1);
-    setTimeout(() => {
-      if (!root.isConnected || root.dataset.spinning !== marker) return;
-      delete root.dataset.spinning;
+    if (root.contains(document.activeElement) || document.activeElement === document.body) root.focus({ preventScroll: true });
+    const pending = new Set([...root.querySelectorAll('[data-reel]')].map((reel) => Number(reel.dataset.reel)));
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const settle = () => {
+      cancelSpin?.();
+      if (!root.isConnected) return;
       const restoreFocus = document.activeElement === root || root.contains(document.activeElement);
-      root.innerHTML = content();
-      if (restoreFocus) focusControl();
-    }, reelDuration + last * reelDelay + 24);
+      const soundFocused = document.activeElement === root.querySelector('[data-plate-action="sound"]');
+      const plate = mode === 'generator' ? generator : progress.run.plate;
+      root.innerHTML = content(null, true);
+      playReveal(topTrophy(rareTypes(plate))?.[4]);
+      if (soundFocused) root.querySelector('[data-plate-action="sound"]').focus({ preventScroll: true });
+      else if (restoreFocus) focusControl();
+    };
+    const stop = (index) => {
+      if (!root.isConnected || !pending.delete(index)) return;
+      root.querySelector(`[data-reel="${index}"]`)?.closest('.plate-character').classList.add('plate-reel-stopped');
+      playStop(index);
+      if (!pending.size) settle();
+    };
+    const onEnd = (event) => {
+      if (event.animationName === 'plate-reel-drop') stop(Number(event.target.dataset.reel));
+    };
+    const fallback = [...pending].map((index) => setTimeout(() => stop(index),
+      (reduced ? 1 : reelDuration) + index * reelDelay + 105));
+    const guard = setTimeout(settle, reelDuration + reelDelay * 5 + 160);
+    root.addEventListener('animationend', onEnd);
+    cancelSpin = () => {
+      fallback.forEach(clearTimeout);
+      clearTimeout(guard);
+      root.removeEventListener('animationend', onEnd);
+      delete root.dataset.spinning;
+      cancelSpin = null;
+    };
   }
 
   function action(event) {
@@ -413,16 +551,26 @@ const numberGame = (() => {
     const root = control?.closest('.plate-arcade');
     if (!root || control.disabled) return;
     const command = control.dataset.plateAction;
-    if (root.dataset.spinning && command !== 'tab') return;
+    if (command === 'sound') {
+      progress.sound = !progress.sound;
+      storeGame();
+      control.setAttribute('aria-pressed', String(progress.sound));
+      unlockAudio();
+      soundOutput?.gain.setTargetAtTime(progress.sound ? .6 : 0, soundContext.currentTime, .02);
+      return;
+    }
+    if (Object.hasOwn(root.dataset, 'spinning') && command !== 'tab') return;
     const run = progress.run;
     let previous = null;
     let focus = command;
     let changed = false;
+    let reveal = false;
     notice = '';
     if (command === 'tab') {
-      delete root.dataset.spinning;
+      cancelSpin?.();
       mode = control.dataset.mode;
     } else if (command === 'start') {
+      previous = run?.plate ?? sample;
       progress.run = newRun(Math.random, roundCapacity());
       focus = 'roll';
       changed = true;
@@ -435,18 +583,24 @@ const numberGame = (() => {
       else { run.plate = next; changed = true; }
     } else if (command === 'roll' && run?.phase === 'round' && run.rolls > 0) {
       previous = run.plate;
+      run.reserve = reservePlate(run);
       const result = boostedRoll(previous, run.deck[run.round], progress.levels);
       run.plate = result.plate;
       notice = result.boosts.join(' + ');
       run.rolls--;
-      if (!run.rolls) focus = contracts[run.deck[run.round]][3](run.plate) ? 'bank' : 'skip';
+      if (!run.rolls) focus = contracts[run.deck[run.round]][3](run.plate) ? 'bank' : canUseReserve(run) ? 'reserve' : 'skip';
       changed = true;
-    } else if (command === 'bank' || command === 'skip') {
-      const result = run && finishRound(run, command === 'bank');
+    } else if (command === 'bank' || command === 'reserve' || command === 'skip') {
+      if (!run || (command === 'reserve' && !canUseReserve(run))) return;
+      const submission = command === 'reserve' ? { ...run, plate: run.reserve } : run;
+      const result = finishRound(submission, command !== 'skip');
       if (!result) return;
+      const newFinds = result.result.earned.filter((id) => !progress.garage[id]);
+      result.result.newFinds = newFinds.length;
+      result.result.creditReward += newFinds.length;
       progress.run = result;
       progress.credits += result.result.creditReward;
-      for (const id of result.result.earned) progress.garage[id] ||= { ...run.plate, held: [] };
+      for (const id of newFinds) progress.garage[id] = { ...submission.plate, held: [] };
       if (result.round + 1 === result.deck.length) progress.record = Math.max(progress.record, result.score);
       focus = 'next';
       changed = true;
@@ -455,12 +609,14 @@ const numberGame = (() => {
         run.phase = 'finished';
         focus = 'start';
       } else {
+        previous = run.plate;
         run.round++;
         run.phase = 'round';
         run.result = null;
         run.capacity = roundCapacity();
         run.rolls = run.capacity;
         run.plate = plateRoll();
+        run.reserve = null;
         focus = 'roll';
       }
       changed = true;
@@ -472,13 +628,24 @@ const numberGame = (() => {
     } else if (command === 'upgrade') {
       if (!buyUpgrade(control.dataset.upgrade)) return;
       changed = true;
+    } else if (command === 'preview' && mode === 'garage' && Object.hasOwn(tiers, control.dataset.tier)) {
+      effectPreview = control.dataset.tier;
+      reveal = true;
     } else return;
 
+    const audioReady = previous || reveal ? unlockAudio() : undefined;
     if (changed) storeGame();
     const qualifier = command === 'hold' ? `[data-slot="${control.dataset.slot}"]` :
       command === 'tab' ? `[data-mode="${mode}"]` :
-      command === 'upgrade' ? `[data-upgrade="${control.dataset.upgrade}"]` : '';
-    paint(root, `[data-plate-action="${focus}"]${qualifier}`, previous);
+      command === 'upgrade' ? `[data-upgrade="${control.dataset.upgrade}"]` :
+      command === 'preview' ? `[data-tier="${effectPreview}"]` : '';
+    paint(root, `[data-plate-action="${focus}"]${qualifier}`, previous, reveal);
+    if (reveal) {
+      const effect = root.querySelector('.plate-drop');
+      const tier = effectPreview;
+      if (audioReady) audioReady.then(() => { if (effect?.isConnected) playReveal(tier); });
+      else playReveal(tier);
+    }
   }
 
   return { view, action, plateRoll, newRun, finishRound, toggleHold, boostedRoll };
