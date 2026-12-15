@@ -22,6 +22,8 @@
   scroll-padding-top: 68px;
 }
 *, *::before, *::after { box-sizing: border-box; }
+:where(:root, .rail, .dialog-body) { scrollbar-width: none; }
+:where(:root, .rail, .dialog-body)::-webkit-scrollbar { display: none; }
 body { margin: 0; min-width: 290px; }
 button, input { font: inherit; }
 input[type="number"] { appearance: textfield; }
