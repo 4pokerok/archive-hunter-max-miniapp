@@ -92,19 +92,85 @@ body .workspace:has(#content[data-route="plates"]) {
   pointer-events: none;
   animation: plate-arrival .85s cubic-bezier(.15,.7,.25,1) both;
 }
-.plate-hero img {
+.plate-banner {
   position: absolute;
   z-index: -1;
   inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: 57% 51%;
+  --aim: 57%;
+  container-type: size;
+  overflow: hidden;
   filter: grayscale(1);
-  mask-image: linear-gradient(90deg, transparent, #000 19% 93%, transparent),
+  mask-image: linear-gradient(90deg, transparent, #000 19% 96%, transparent),
     linear-gradient(transparent, #000 17% 72%, transparent);
   mask-composite: intersect;
   transition: opacity .23s;
+}
+.plate-track {
+  position: absolute;
+  top: 50%;
+  left: var(--aim);
+  translate: calc(-1 * var(--aim)) -50%;
+  width: max(100cqw, 270cqh);
+  aspect-ratio: 2060 / 763;
+  transform-origin: 60% 51%;
+  animation: track-camera 8s ease-in-out infinite alternate;
+  transition: scale .7s cubic-bezier(.2,.7,.25,1);
+}
+.plate-track img, .plate-coupe, .plate-speed, race-weather, race-weather canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+race-weather { pointer-events: none; }
+race-weather[rear] { width: 130%; left: -15%; mask-image: linear-gradient(90deg, transparent, black 7% 93%, transparent); }
+.plate-coupe {
+  transform-origin: 68% 63%;
+  animation: coupe-drive 4.8s ease-in-out infinite;
+}
+.plate-coupe img {
+  clip-path: polygon(35% 68%,36% 48%,39% 42%,44% 37%,42.8% 35%,43% 29%,46% 30%,51% 18%,56% 13%,62% 12%,73% 14%,75% 13%,96% 17%,95% 29%,97% 36%,98.3% 48%,97% 67%,93% 71%,91% 79%,84% 79%,82% 75%,76% 78%,64% 77%,60% 84%,55% 83%,53% 76%,41% 71%,38% 74%);
+}
+.plate-coupe::after, .legend-lamps {
+  --halo: #fff9, #fff4 25%, transparent 72%;
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(5% 13% at 71.7% 39%, var(--halo)),
+    radial-gradient(5% 13% at 76.5% 39%, var(--halo)),
+    radial-gradient(4% 12% at 92% 39%, var(--halo)),
+    radial-gradient(4% 12% at 95.4% 39%, var(--halo)),
+    radial-gradient(26% 1.1% at 83% 39%, #fffa, transparent);
+  animation: brake-lights 4.8s ease-in-out infinite;
+}
+.plate-speed {
+  background:
+    radial-gradient(7% 3% at 38% 17%, #fff, transparent),
+    radial-gradient(12% 9% at 36% 20%, #fff5, transparent),
+    radial-gradient(3% 17% at 31% 73%, #fffa, transparent),
+    radial-gradient(32% 1% at 36% 61%, #fffb, transparent);
+  transform-origin: 12% 51%;
+  animation: track-lights 1.45s linear infinite;
+}
+.plate-arcade[data-spinning] .plate-track { scale: 1.09; }
+.plate-arcade[data-spinning] .plate-speed { animation-duration: .64s; }
+
+@keyframes track-camera { to { transform: scale(1.055) translateX(-1%); } }
+@keyframes coupe-drive {
+  0%, 100% { transform: scale(1.018); }
+  41% { transform: translate(-.78%, .38%) scale(1.049); }
+  56% { transform: translate(-.66%, -.16%) scale(1.044); }
+  78% { transform: translate(-.27%, .28%) scale(1.032); }
+}
+@keyframes brake-lights {
+  0%, 35%, 78%, 100% { opacity: .18; }
+  46%, 55% { opacity: 1; }
+}
+@keyframes track-lights {
+  0% { transform: scale(.24); opacity: 0; }
+  36%, 65% { opacity: .92; }
+  100% { transform: scale(1.88); opacity: 0; }
 }
 .plate-hero h1 {
   margin: 0 0 0 calc(var(--inset) + 1.5%);
@@ -115,21 +181,46 @@ body .workspace:has(#content[data-route="plates"]) {
   transform: skewX(-11deg);
   text-shadow: 0 4px 20px #000b;
 }
-.plate-hero h1 span {
+.plate-hero h1 b, .plate-hero h1 span {
   display: flex;
   align-items: center;
-  gap: .11em;
-  background: linear-gradient(180deg,#f9f9f9 12%,#aaa 94%);
+  font-weight: inherit;
+  background: linear-gradient(110deg, transparent 37%, #fff 47%, #fff 50%, transparent 60%) 100% 0/300% 100% no-repeat,
+    linear-gradient(#fff, #dadada);
   color: transparent;
   background-clip: text;
   text-shadow: none;
+  filter: drop-shadow(0 3px 8px #000b);
+  animation: logo-shine 4.8s linear infinite, logo-launch .73s cubic-bezier(.15,.83,.3,1) both;
+  transition: translate .55s cubic-bezier(.15,.8,.2,1);
 }
-.plate-hero h1 span::after {
-  content: "";
-  width: .56em;
+.plate-hero h1 span {
+  gap: .07em;
+  background-image: linear-gradient(110deg, transparent 37%, #fff 47%, #fff 50%, transparent 60%), linear-gradient(#e7e7e7, #888);
+  animation-delay: .13s, .1s;
+}
+.plate-hero h1 i {
+  width: .14em;
   height: .58em;
   transform: skewX(-12deg);
-  background: linear-gradient(90deg, white 25%, transparent 25% 38%, #aaa 38% 63%, transparent 63% 75%, #555 75%);
+  background: white;
+  animation: race-mark 2.4s ease-in-out infinite;
+}
+.plate-hero h1 i:first-child { margin-left: .05em; }
+.plate-hero h1 i:nth-child(2) { animation-delay: .16s; opacity: .7; }
+.plate-hero h1 i:nth-child(3) { animation-delay: .32s; opacity: .4; }
+.plate-arcade[data-spinning] .plate-hero h1 b { translate: -.08em 0; }
+.plate-arcade[data-spinning] .plate-hero h1 span { translate: .16em 0; }
+.plate-arcade[data-spinning] .plate-hero h1 i { animation-duration: .64s; }
+.plate-arcade[data-spinning] .plate-hero h1 :is(b,span) { animation-duration: 1.5s, .73s; }
+@keyframes logo-launch {
+  from { transform: translateX(24%); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}
+@keyframes logo-shine { 0% { background-position: 100% 0, 0 0; } 35%,100% { background-position: 0 0, 0 0; } }
+@keyframes race-mark {
+  0%, 42%, 100% { box-shadow: none; }
+  21% { opacity: 1; translate: .06em 0; box-shadow: 0 0 .11em #fffd; }
 }
 @keyframes plate-arrival {
   from { opacity: .3; transform: translateX(3%) scale(1.05); }
@@ -352,7 +443,7 @@ body .workspace:has(#content[data-route="plates"]) {
   text-shadow: 0 0 15px #ffffff90;
   animation: plate-heartbeat .33s ease-in-out infinite alternate;
 }
-.plate-suspense .plate-hero img { opacity: .46; }
+.plate-suspense .plate-banner { opacity: .46; }
 .plate-suspense .plate-region, .plate-suspense .plate-character:not(.plate-spinning, .plate-locked) { opacity: .55; }
 @keyframes plate-heartbeat {
   from { box-shadow: 0 0 0 1px #fff, 0 0 16px 3px #0004; }
@@ -441,31 +532,31 @@ body .workspace:has(#content[data-route="plates"]) {
 .plate-beam, .plate-flare { pointer-events: none; position: absolute; inset: 0; border-radius: 13px; opacity: 0; }
 .plate-drop .plate-readout { animation: plate-award .42s ease-out both; }
 .plate-drop-unusual .plate-beam, .plate-drop-legendary .plate-beam {
-  background: linear-gradient(115deg, transparent 40%, #fff9 48%, white 50%, transparent 59%);
+  background: linear-gradient(115deg, transparent 40%, var(--tint) 48%, white 50%, transparent 59%);
   background-size: 260% 100%;
   animation: plate-scan 660ms ease-out both;
 }
 .plate-drop-rare :is(.plate-flare, .plate-beam) {
-  border: 2px solid white;
-  box-shadow: 0 0 13px #fff7, inset 0 0 14px #fffa;
+  border: 2px solid var(--tint);
+  box-shadow: 0 0 13px var(--tint), inset 0 0 14px var(--tint);
   animation: plate-sonar 650ms cubic-bezier(.18,.75,.22,1) both;
 }
 .plate-drop-rare .plate-beam { animation-delay: .13s; }
 .plate-drop-epic .plate-flare, .plate-drop-legendary .plate-flare {
   z-index: -1;
   inset: -28px -12px;
-  background: repeating-conic-gradient(from 6deg, #fff 0 1deg, #ffffff17 3deg 17deg);
+  background: repeating-conic-gradient(from 6deg, var(--tint) 0 1deg, #ffffff17 3deg 17deg);
   mask-image: radial-gradient(ellipse,#000 35%,transparent 73%);
   animation: plate-crown 1050ms cubic-bezier(.12,.75,.2,1) both;
 }
 .plate-drop-epic .plate-beam {
-  background: repeating-linear-gradient(124deg, transparent 0 14%,#fffa 17%,transparent 22%);
+  background: repeating-linear-gradient(124deg, transparent 0 14%,var(--tint) 17%,transparent 22%);
   animation: plate-foil 840ms ease-out both;
 }
 .plate-drop-legendary .game-plate { animation: plate-impact 780ms cubic-bezier(.18,.77,.24,1) both; }
 .plate-drop-legendary .plate-flare {
   inset: -55px -30px;
-  background: radial-gradient(ellipse,#fff9 27%,transparent 64%),repeating-conic-gradient(#fff9 0 3deg,transparent 4deg 15deg);
+  background: radial-gradient(ellipse,#fff9 27%,transparent 64%),repeating-conic-gradient(var(--tint) 0 3deg,transparent 4deg 15deg);
   animation-duration: 1.35s;
 }
 .plate-drop-legendary .plate-beam { animation-duration: 1.2s; }
@@ -544,7 +635,7 @@ body .workspace:has(#content[data-route="plates"]) {
 }
 @media (max-width: 700px) {
   .plate-hero { height: 39vw; margin-block: -6px 0; }
-  .plate-hero img { object-position: 54% center; }
+  .plate-banner { --aim: 54%; }
   .plate-hero h1 { font-size: 9.6vw; margin-left: calc(var(--inset) + 1%); }
   .plate-tabs button { font-size: .88rem; gap: 6px; }
   .plate-stage { gap: 12px; }
@@ -553,8 +644,8 @@ body .workspace:has(#content[data-route="plates"]) {
 }
 @media (max-width: 520px) {
   .plate-hero { height: 44vw; }
-  .plate-hero img {
-    object-position: 92% center;
+  .plate-banner {
+    --aim: 92%;
     mask-image: linear-gradient(90deg,transparent 14%,#0003 35%,#000 54%), linear-gradient(transparent,#000 16% 78%,transparent);
   }
   .plate-hero h1 { font-size: 10.8vw; }
@@ -597,4 +688,223 @@ body .workspace:has(#content[data-route="plates"]) {
 @media (prefers-reduced-motion: reduce) {
   .plate-hero { animation: none; }
   .plate-primary:enabled::before { display: none; }
+}
+
+.plate-tier-unusual { --tint: #52eab2; }
+.plate-tier-rare { --tint: #62bbff; }
+.plate-tier-epic { --tint: #ce92ff; }
+.plate-tier-legendary { --tint: #ffcb60; }
+.plate-effect-buttons .plate-button, .plate-medals .plate-rarity, .plate-collection .plate-collected {
+  color: var(--tint);
+  border-color: color-mix(in srgb, var(--tint) 48%, transparent);
+  background: linear-gradient(130deg, color-mix(in srgb, var(--tint) 18%, #090909), #101010);
+}
+.plate-effect-buttons button[aria-pressed=true] {
+  background: var(--tint);
+  color: #080808;
+  box-shadow: 0 3px 22px color-mix(in srgb, var(--tint) 24%, transparent);
+}
+.plate-garage-group h3, .plate-readout span, .plate-collected strong { color: var(--tint); }
+.plate-readout span {
+  font-weight: 700;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  padding: .42em .72em;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--tint) 13%, transparent);
+}
+.plate-display[class*="plate-tier-"] .game-plate {
+  border-color: var(--tint);
+  box-shadow: inset 0 0 0 var(--rim) #101010, 0 0 18px color-mix(in srgb, var(--tint) 30%, transparent),
+    0 0 65px color-mix(in srgb, var(--tint) 18%, transparent);
+}
+.plate-suspense .plate-stage:has(.plate-climax) .plate-frame {
+  transform: scale(1.035);
+  transition: transform 1s cubic-bezier(.15,.55,.3,1);
+}
+.plate-climax .plate-reel-tape { animation-name: plate-final; }
+@keyframes plate-final {
+  0% { transform: translateY(0); animation-timing-function: cubic-bezier(.22,.15,.4,.92); }
+  61% { transform: translateY(calc(-100% + 350% / var(--rows))); animation-timing-function: ease-out; }
+  80% { transform: translateY(calc(-100% + 200% / var(--rows))); animation-timing-function: ease-in; }
+  96% { transform: translateY(calc(-100% + 92% / var(--rows))); animation-timing-function: ease-out; }
+  100% { transform: translateY(calc(-100% + 100% / var(--rows))); }
+}
+
+html:has(.legend-scene[open]) { overflow: hidden; }
+dialog.legend-scene[open] {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: none;
+  border-radius: 0;
+  background: #030303;
+  color: white;
+  text-align: center;
+  isolation: isolate;
+  animation: none;
+}
+.legend-scene[open]::backdrop { background: black; animation: none; }
+.legend-tunnel {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: sepia(.7) saturate(1.6);
+  opacity: .7;
+  animation: tunnel-approach 2.4s cubic-bezier(.38,0,.18,1) both;
+}
+.legend-scene::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: radial-gradient(ellipse at 50% 46%, #ff9a1733, transparent 64%),
+    linear-gradient(#000c, transparent 43% 62%, #000e);
+}
+.legend-car {
+  width: min(112vw, 101dvh, 1320px);
+  aspect-ratio: 2;
+  position: absolute;
+  top: 52%;
+  left: 50%;
+  translate: -50% -50%;
+  transform-origin: 50% 63%;
+  z-index: 2;
+  animation: legend-chase 2.25s both;
+}
+.legend-car img { width: 100%; height: auto; display: block; }
+.legend-car::before, .legend-car::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  z-index: -1;
+}
+.legend-car::before {
+  inset: 85% -9% -14%;
+  background: radial-gradient(ellipse, black 44%, transparent 70%);
+}
+.legend-car::after {
+  top: 100%;
+  left: 0;
+  width: 100%;
+  height: 80%;
+  background: url(legend-car.webp) center / 100% 100% no-repeat;
+  transform: scaleY(-1);
+  opacity: .55;
+  filter: blur(5px) sepia(1);
+  mask-image: linear-gradient(transparent 27%, black);
+}
+.legend-mount {
+  position: absolute;
+  top: 70.2%;
+  left: 50%;
+  translate: -50% -50%;
+  width: 27%;
+  animation: plate-ignite 1.35s both;
+}
+.legend-mount .game-plate {
+  --rim: clamp(1px,.17vmin,2px);
+  min-height: 0;
+  border-radius: 3% / 14%;
+  border-color: #ffdc92;
+  box-shadow: inset 0 0 0 var(--rim) #171005, 0 0 18px #ffa72b70;
+}
+.legend-lamps {
+  --halo: #fffed5, #ffae2399 32%, transparent 72%;
+  background: radial-gradient(11% 22% at 19% 43.5%,var(--halo)),
+    radial-gradient(11% 22% at 29.4% 43.5%,var(--halo)),
+    radial-gradient(11% 22% at 70.8% 43.5%,var(--halo)),
+    radial-gradient(11% 22% at 81.1% 43.5%,var(--halo)),
+    radial-gradient(65% 1.1% at 50% 43.5%,#ffb436c9,transparent);
+  animation: legend-brake 2.2s both, legend-idle 2.6s 2.2s infinite alternate ease-in-out;
+}
+#legend-title {
+  position: absolute;
+  z-index: 3;
+  bottom: 77%;
+  width: 100%;
+  margin: 0;
+  text-transform: uppercase;
+  text-shadow: 0 3px 15px #000b;
+}
+#legend-title span {
+  display: block;
+  color: #ffda84;
+  font: 700 clamp(10px,min(3vw,2dvh),17px)/1.4 'Golos Text', sans-serif;
+  letter-spacing: .21em;
+  animation: legend-caption .45s .68s both;
+}
+#legend-title strong {
+  display: block;
+  margin-top: .06em;
+  font: 950 min(17vw,12dvh,158px)/.95 var(--race);
+  letter-spacing: -.025em;
+  transform: skewX(-10deg);
+  background: linear-gradient(#fffbe4 25%, #ffdf97 58%, #e79522);
+  background-clip: text;
+  color: transparent;
+  text-shadow: none;
+  animation: legend-caption .58s 1.32s cubic-bezier(.1,.8,.2,1) both;
+}
+.legend-scene form {
+  position: absolute;
+  bottom: max(7%,calc(12px + env(safe-area-inset-bottom)));
+  width: 100%;
+  z-index: 4;
+  animation: legend-caption .45s 1.76s both;
+}
+.legend-scene .plate-primary {
+  width: min(76vw,310px);
+  min-height: clamp(42px,8dvh,58px);
+  border-color: #ffedc5;
+  background: linear-gradient(172deg, #fff1be, #ffbe47);
+  box-shadow: 0 2px 0 #af6900, 0 0 34px #ffb82e40;
+}
+@keyframes tunnel-approach {
+  from { opacity: 0; transform: scale(1); }
+  34% { opacity: .87; }
+  to { transform: scale(1.28); }
+}
+@keyframes legend-chase {
+  0% { transform: scale(.085) translateY(-45%); animation-timing-function: ease-in; }
+  30% { transform: scale(.44) translateY(-15%); animation-timing-function: cubic-bezier(.3,0,.3,1); }
+  55% { transform: scale(1.57) translateY(1%); animation-timing-function: ease-in-out; }
+  66% { transform: scale(1.51); animation-timing-function: cubic-bezier(.35,.05,.22,1); }
+  94% { transform: scale(.991); }
+  100% { transform: scale(1); }
+}
+@keyframes plate-ignite {
+  0%, 60% { opacity: 0; }
+  83% { opacity: 1; filter: brightness(1.8); }
+  100% { opacity: 1; filter: brightness(1); }
+}
+@keyframes legend-brake {
+  0%, 26% { opacity: .3; }
+  44%, 90% { opacity: 1; }
+  62%, 100% { opacity: .65; }
+}
+@keyframes legend-idle { from { opacity: .65; } to { opacity: .95; } }
+@keyframes legend-caption {
+  from { opacity: 0; translate: 0 16px; }
+  to { opacity: 1; translate: 0 0; }
+}
+@media (max-aspect-ratio: 2/3) {
+  #legend-title { bottom: 71%; }
+  .legend-scene form { bottom: 14%; }
+  .legend-tunnel { width: 180%; left: -40%; object-fit: fill; }
+}
+@media (max-height: 420px) {
+  .legend-scene form { bottom: max(2%,env(safe-area-inset-bottom)); }
+  .legend-car { width: min(105vw,92dvh); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .plate-arcade *, .plate-arcade *::before, .plate-arcade *::after { animation: none !important; transition: none !important; }
 }

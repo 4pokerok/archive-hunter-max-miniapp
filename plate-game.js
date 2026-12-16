@@ -326,13 +326,14 @@ const numberGame = (() => {
     const tension = lastChance || left === right || (group === numbers && Math.abs(left - right) === 1);
     const ordinary = free.filter((slot) => slot !== final);
     const times = new Map(ordinary.map((slot, order) => [slot, 315 + order * 78]));
-    const pause = tension ? 710 : 360;
+    const climax = left === right || lastChance;
+    const pause = climax ? 1130 : tension ? 710 : 360;
     times.set(final, times.get(ordinary.at(-1)) + pause);
-    return { final, times };
+    return { final, times, climax };
   }
 
   function reelMarkup(from, to, index, spin) {
-    const count = spin.final === index ? 13 : 7;
+    const count = spin.final === index ? (spin.climax ? 19 : 13) : 7;
     const strip = [from];
     for (let i = 1; i < count - 1; i++) {
       const pool = alphabet(index).replace(strip.at(-1), '').replace(to, '');
@@ -349,7 +350,8 @@ const numberGame = (() => {
       const held = plate.held.includes(index);
       const kind = index >= 1 && index <= 3 ? 'digit' : 'letter';
       const spinning = spin?.times.has(index);
-      const style = `plate-character ${kind}${held && buttons ? ' plate-locked' : ''}${spinning ? ' plate-spinning' : ''}`;
+      const climax = spinning && spin.climax && spin.final === index;
+      const style = `plate-character ${kind}${held && buttons ? ' plate-locked' : ''}${spinning ? ' plate-spinning' : ''}${climax ? ' plate-climax' : ''}`;
       const value = spinning ? `<span class="plate-reel-target" aria-hidden="true">${character}</span>${reelMarkup(spin.previous.symbols[index], character, index, spin)}` : character;
       if (!buttons) return `<span class="${style}">${value}</span>`;
       return `<button type="button" class="${style}" data-plate-action="hold" data-slot="${index}" aria-pressed="${held}"
@@ -377,7 +379,7 @@ const numberGame = (() => {
   function plateDisplay(plate, controls, spin, reveal) {
     const top = !spin && topTrophy(rareTypes(plate));
     const show = reveal && top;
-    return `<div class="plate-display${show ? ` plate-drop plate-drop-${top[4]}` : ''}">
+    return `<div class="plate-display${top ? ` plate-tier-${top[4]}` : ''}${show ? ` plate-drop plate-drop-${top[4]}` : ''}">
       <div class="plate-frame">${plateMarkup(plate, controls, spin)}${show ? dropLights : ''}</div>
       ${top ? dropTitle(top) : ''}
     </div>`;
@@ -487,8 +489,12 @@ const numberGame = (() => {
     </section>`;
   }
 
+  function previewPlate() {
+    return effectPreview ? { symbols: effects[effectPreview].example, region: '777', held: [] } : null;
+  }
+
   function garageMarkup(reveal) {
-    const preview = effectPreview ? { symbols: effects[effectPreview].example, region: '777', held: [] } : null;
+    const preview = previewPlate();
     const entries = Object.entries(trophies);
     return `<section class="plate-stage plate-garage">
       <div class="plate-contract"><h2>Коллекция</h2><strong>${Object.keys(progress.garage).length} / ${Object.keys(trophies).length}</strong></div>
@@ -537,6 +543,49 @@ const numberGame = (() => {
     return `${tabsMarkup()}<div class="plate-panel">${body}</div>`;
   }
 
+  function legendScene() {
+    return `<dialog class="legend-scene" aria-labelledby="legend-title">
+      <img class="legend-tunnel" alt="" src="legend-tunnel.webp" fetchpriority="low">
+      <div class="legend-car">
+        <img src="legend-car.webp" width="1774" height="887" alt="" fetchpriority="low">
+        <race-weather rear aria-hidden="true"></race-weather>
+        <div class="legend-mount"></div>
+        <div class="legend-lamps" aria-hidden="true"></div>
+      </div>
+      <h2 id="legend-title"><span>Легендарный номер</span><strong></strong></h2>
+      <form method="dialog"><button class="plate-button plate-primary" autofocus>Продолжить</button></form>
+    </dialog>`;
+  }
+
+  function celebrate(root, plate, trophy, audioReady) {
+    if (!trophy) return;
+    const tier = trophy[4];
+    const scene = tier === 'legendary' && root.querySelector('.legend-scene');
+    if (scene) {
+      scene.querySelector('.legend-mount').innerHTML = plateMarkup(plate);
+      scene.querySelector('h2 strong').textContent = trophy[0];
+      scene.onkeydown = event => event.stopPropagation();
+      scene.onanimationend = event => {
+        if (event.animationName !== 'plate-ignite' || !scene.open || !canPlay()) return;
+        tone(soundContext.currentTime, 124, .96, .24, 'sine', 38);
+        playReveal(tier);
+      };
+      scene.showModal();
+    }
+    const play = () => {
+      if (!root.isConnected || (scene && !scene.open)) return;
+      if (scene && canPlay() && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+        const at = soundContext.currentTime;
+        tone(at, 52, 1.25, .16, 'triangle', 150);
+        tone(at, 78, 1.12, .13, 'sine', 210);
+        return;
+      }
+      playReveal(tier);
+    };
+    if (audioReady) audioReady.then(play);
+    else play();
+  }
+
   function view() {
     return `<section class="plate-arcade" tabindex="-1" aria-label="Номерной заезд">
       <header class="plate-header">
@@ -549,10 +598,20 @@ const numberGame = (() => {
         </div>
       </header>
       <div class="plate-hero">
-        <img src="night-run.webp" alt="" fetchpriority="high" width="2060" height="763">
-        <h1>Номерной <span>заезд</span></h1>
+        <div class="plate-banner" aria-hidden="true">
+          <div class="plate-track">
+            <img src="night-run.webp" alt="" fetchpriority="high" width="2060" height="763">
+            <div class="plate-speed"></div>
+            <div class="plate-coupe">
+              <img src="night-run.webp" width="2060" height="763" alt="">
+              <race-weather></race-weather>
+            </div>
+          </div>
+        </div>
+        <h1><b>Номерной</b> <span>заезд<i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i></span></h1>
       </div>
       <div class="plate-console">${content()}</div>
+      ${legendScene()}
     </section>`;
   }
 
@@ -630,7 +689,7 @@ const numberGame = (() => {
 
   document.addEventListener('pointerdown', beginHold);
 
-  function paint(root, selector, previous, reveal = false) {
+  function paint(root, selector, previous, reveal = false, audioReady) {
     const screen = root.querySelector('.plate-console');
     const focusControl = () => {
       const control = root.querySelector(selector);
@@ -643,8 +702,9 @@ const numberGame = (() => {
     const plate = run?.plate ?? progress.generator;
     if (!previous || reduced) {
       screen.innerHTML = content(null, reveal || !!previous);
-      if (previous) playReveal(topTrophy(rareTypes(plate))?.[4]);
       focusControl();
+      const result = reveal ? previewPlate() : previous && plate;
+      if (result) celebrate(root, result, topTrophy(rareTypes(result)), audioReady);
       return;
     }
 
@@ -663,12 +723,12 @@ const numberGame = (() => {
       const top = topTrophy(rareTypes(plate));
       if (top) {
         const display = screen.querySelector('.plate-display');
-        display.classList.add('plate-drop', `plate-drop-${top[4]}`);
+        display.classList.add(`plate-tier-${top[4]}`, 'plate-drop', `plate-drop-${top[4]}`);
         display.querySelector('.plate-frame').insertAdjacentHTML('beforeend', dropLights);
         display.insertAdjacentHTML('beforeend', dropTitle(top));
-        playReveal(top[4]);
       }
       if (restoreFocus) focusControl();
+      celebrate(root, plate, top, audioReady);
     };
     const stop = (index) => {
       if (!root.isConnected) {
@@ -677,7 +737,7 @@ const numberGame = (() => {
       }
       if (!pending.delete(index)) return;
       const cell = screen.querySelector(`[data-reel="${index}"]`).closest('.plate-character');
-      cell.classList.remove('plate-spinning');
+      cell.classList.remove('plate-spinning', 'plate-climax');
       cell.querySelector('.plate-reel-window').remove();
       if (cell.matches('button')) {
         cell.disabled = false;
@@ -690,11 +750,16 @@ const numberGame = (() => {
         if (canPlay()) {
           tone(soundContext.currentTime, 78, .29, .16, 'sine', 48);
           tone(soundContext.currentTime + .13, 118, .22, .095, 'sine', 60);
+          if (spin.climax) fallback.push(setTimeout(() => {
+            if (!root.isConnected || !canPlay() || !pending.has(spin.final)) return;
+            tone(soundContext.currentTime, 97, .36, .2, 'sine', 44);
+            tone(soundContext.currentTime + .12, 144, .27, .12, 'sine', 58);
+          }, 490));
         }
       }
     };
     const onEnd = (event) => {
-      if (event.animationName === 'plate-reel-drop') stop(Number(event.target.dataset.reel));
+      if (event.animationName === 'plate-reel-drop' || event.animationName === 'plate-final') stop(Number(event.target.dataset.reel));
     };
     const fallback = [...spin.times].map(([index, duration]) => setTimeout(() => stop(index), duration + 100));
     root.addEventListener('animationend', onEnd);
@@ -804,13 +869,7 @@ const numberGame = (() => {
     const qualifier = command === 'tab' ? `[data-mode="${mode}"]` :
       command === 'upgrade' ? `[data-upgrade="${control.dataset.upgrade}"]` :
       command === 'preview' ? `[data-tier="${effectPreview}"]` : '';
-    paint(root, `[data-plate-action="${focus}"]${qualifier}`, previous, reveal);
-    if (reveal) {
-      const effect = root.querySelector('.plate-drop');
-      const tier = effectPreview;
-      if (audioReady) audioReady.then(() => { if (effect?.isConnected) playReveal(tier); });
-      else playReveal(tier);
-    }
+    paint(root, `[data-plate-action="${focus}"]${qualifier}`, previous, reveal, audioReady);
   }
 
   return { view, action, plateRoll, newRun, finishRound, toggleHold, boostedRoll };
