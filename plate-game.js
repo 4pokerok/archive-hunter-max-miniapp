@@ -169,12 +169,13 @@ const numberGame = (() => {
     const fuel = accepted ? run.rolls * 20 : 0;
     const combo = Math.max(0, streak - 1) * 55;
     const rare = earned.reduce((sum, id) => sum + trophies[id][2], 0);
-    const points = base + fuel + combo + rare;
+    const launch = accepted && run.perfectLaunch === true ? 30 : 0;
+    const points = base + fuel + combo + rare + launch;
     const completed = run.completed + Number(accepted);
     const creditReward = Number(accepted) + Number(earned.length > 0) +
       Number(run.round + 1 === run.deck.length && completed >= 4);
     return { ...run, reserve: null, score: run.score + points, streak, completed,
-      phase: 'result', result: { accepted, base, fuel, combo, rare, points, earned, creditReward } };
+      phase: 'result', result: { accepted, base, fuel, combo, rare, launch, points, earned, creditReward } };
   }
 
   function toggleHold(plate, index) {
@@ -238,6 +239,32 @@ const numberGame = (() => {
   let cancelSpin = null;
   let soundContext;
   let soundOutput;
+  let cancelThrottle;
+  let perfectButton;
+  const engine = (name) => {
+    if (progress.sound && soundContext && soundOutput && typeof raceEngine !== 'undefined') {
+      raceEngine.play(soundContext, soundOutput, name);
+    }
+  };
+
+  function silence() {
+    cancelThrottle?.();
+    perfectButton = null;
+    raceEngine.stop();
+    if (soundOutput) soundOutput.gain.setTargetAtTime(0, soundContext.currentTime, .009);
+  }
+
+  function exitRace() {
+    if (location.hash === '#plates') return;
+    cancelSpin?.();
+    silence();
+  }
+
+  window.addEventListener('hashchange', exitRace);
+  window.addEventListener('pagehide', silence);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) silence();
+  });
   const scoreText = (score) => new Intl.NumberFormat('ru-RU').format(score);
 
   function storeGame() {
@@ -255,6 +282,7 @@ const numberGame = (() => {
         soundOutput.gain.value = .6;
         soundOutput.connect(soundContext.destination);
       }
+      soundOutput.gain.setTargetAtTime(.6, soundContext.currentTime, .01);
       if (soundContext.state !== 'running') return soundContext.resume().catch(() => {});
     } catch {}
   }
@@ -274,7 +302,7 @@ const numberGame = (() => {
   }
 
   function canPlay() {
-    return progress.sound && soundContext?.state === 'running' && !document.hidden;
+    return progress.sound && soundContext?.state === 'running' && !document.hidden && location.hash === '#plates';
   }
 
   function playStop(index) {
@@ -413,6 +441,7 @@ const numberGame = (() => {
     return `<section class="plate-stage plate-intro">
       ${summary}
       ${button('start', `${run ? 'Новый заезд' : 'Начать заезд'} ${icon('go')}`, 'plate-primary')}
+      <p class="plate-guide launch-tip">Зажми старт и отпусти на зелёном для +30 за сдачу</p>
       <p class="plate-guide">6 заданий · ${roundCapacity()} ${roundCapacity() === 4 ? 'прокрутки' : 'прокруток'} на каждое</p>
     </section>`;
   }
@@ -421,6 +450,7 @@ const numberGame = (() => {
     const { result } = run;
     const details = [
       result.fuel && `Прокрутки +${result.fuel}`,
+      result.launch && `Старт +${result.launch}`,
       result.combo && `Серия +${result.combo}`,
       result.rare && `Редкость +${result.rare}`,
     ].filter(Boolean);
@@ -450,7 +480,8 @@ const numberGame = (() => {
   function sprintControls(run, spin) {
     const ready = !spin && contracts[run.deck[run.round]][3](run.plate);
     const status = ready ? 'Номер подходит' : run.rolls === 0 ? 'Прокрутки закончились' : '';
-    const hint = spin ? 'Прокрутка…' : [notice, status].filter(Boolean).join(' · ');
+    const hint = spin ? 'Прокрутка…' : [notice, status].filter(Boolean).join(' · ') ||
+      (run.rolls && !run.perfectLaunch && !run.plate.held.length ? 'Зажми «Прокрутить» и отпусти на зелёном для +30' : '');
     const fuel = Array.from({ length: run.capacity ?? maxRolls }, (_, i) =>
       `<i class="${i < run.rolls ? 'charged' : ''}" aria-hidden="true"></i>`).join('');
     return `${run.rolls ? holdMarkup(run.plate, hint) : `<p class="plate-guide" role="status">${hint}</p>`}
@@ -471,7 +502,7 @@ const numberGame = (() => {
     if (run.phase === 'result') return statusCards(run) + resultMarkup(run);
     const [title, rule, points] = contracts[run.deck[run.round]];
     return statusCards(run) + `<section class="plate-stage plate-driving">
-      <div class="plate-contract"><div><h2>${title}</h2><p>${rule}</p></div><strong>+${points}</strong></div>
+      <div class="plate-contract"><div><h2>${title}</h2><p>${rule}</p></div><strong>+${points}${run.perfectLaunch ? '<span class="launch-bonus">+30</span>' : ''}</strong></div>
       ${plateDisplay(run.plate, !!run.rolls, spin, reveal)}
       <div class="plate-controls">${sprintControls(run, spin)}</div>
     </section>`;
@@ -543,6 +574,11 @@ const numberGame = (() => {
     return `${tabsMarkup()}<div class="plate-panel">${body}</div>`;
   }
 
+  function soundButton() {
+    return `<button type="button" class="plate-sound" data-plate-action="sound" aria-label="Звук" aria-pressed="${progress.sound}">
+      ${icon(progress.sound ? 'sound' : 'mute')}</button>`;
+  }
+
   function legendScene() {
     return `<dialog class="legend-scene" aria-labelledby="legend-title">
       <img class="legend-tunnel" alt="" src="legend-tunnel.webp" fetchpriority="low">
@@ -554,6 +590,7 @@ const numberGame = (() => {
       </div>
       <h2 id="legend-title"><span>Легендарный номер</span><strong></strong></h2>
       <form method="dialog"><button class="plate-button plate-primary" autofocus>Продолжить</button></form>
+      ${soundButton()}
     </dialog>`;
   }
 
@@ -570,14 +607,13 @@ const numberGame = (() => {
         tone(soundContext.currentTime, 124, .96, .24, 'sine', 38);
         playReveal(tier);
       };
+      scene.onclose = () => { if (!scene.open) raceEngine.stop(.12); };
       scene.showModal();
+      engine('legend');
     }
     const play = () => {
       if (!root.isConnected || (scene && !scene.open)) return;
       if (scene && canPlay() && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
-        const at = soundContext.currentTime;
-        tone(at, 52, 1.25, .16, 'triangle', 150);
-        tone(at, 78, 1.12, .13, 'sine', 210);
         return;
       }
       playReveal(tier);
@@ -593,8 +629,7 @@ const numberGame = (() => {
         <div class="plate-wallet">
           <p>${icon('cup')} <span>Рекорд</span> <strong data-record>${scoreText(progress.record)}</strong></p>
           <p>${icon('token')} <span>Жетоны</span> <strong data-credits>${scoreText(progress.credits)}</strong></p>
-          <button type="button" class="plate-sound" data-plate-action="sound" aria-label="Звук" aria-pressed="${progress.sound}">
-            ${icon(progress.sound ? 'sound' : 'mute')}</button>
+          ${soundButton()}
         </div>
       </header>
       <div class="plate-hero">
@@ -662,6 +697,78 @@ const numberGame = (() => {
     if (canPlay()) tone(soundContext.currentTime, locking ? 560 : 350, .07, .11, 'triangle', locking ? 840 : 210);
     if (slot === null) root.querySelector('[data-slot]:enabled')?.focus({ preventScroll: true });
   }
+
+  function beginThrottle(event) {
+    const keyboard = event.type === 'keydown';
+    if (keyboard ? event.code !== 'Space' || event.repeat : !event.isPrimary || event.button !== 0) return;
+    const button = event.target.closest('button:is([data-plate-action="start"],[data-plate-action="roll"],[data-plate-action="generate"]):enabled');
+    if (!button || cancelThrottle) return;
+    const root = button.closest('.plate-arcade');
+    const stage = button.closest('.plate-stage');
+    const listeners = new AbortController();
+    const options = { signal: listeners.signal };
+    let frame, meter, started, previousGreen = false;
+    perfectButton = null;
+    unlockAudio();
+
+    const inZone = rpm => rpm >= 4800 && rpm <= 6200;
+    const animate = () => {
+      if (!button.isConnected) return cancel();
+      const rpm = raceEngine.revLevel(performance.now() - started);
+      const green = inZone(rpm);
+      root.throttle = rpm / 8000;
+      meter.style.setProperty('--rpm', (root.throttle * 100) + '%');
+      meter.classList.toggle('on-target', green);
+      meter.querySelector('b').textContent = Math.round(rpm / 50) * 50;
+      if (green && !previousGreen && canPlay()) tone(soundContext.currentTime, 1040, .068, .08);
+      previousGreen = green;
+      frame = requestAnimationFrame(animate);
+    };
+    const timer = setTimeout(() => {
+      if (!button.isConnected || document.hidden) return cancel();
+      meter = document.createElement('div');
+      meter.className = 'race-tach';
+      meter.setAttribute('aria-hidden', 'true');
+      meter.innerHTML = '<strong><b></b> об/мин</strong><i></i>';
+      const bounds = stage.getBoundingClientRect();
+      meter.style.bottom = Math.round(bounds.bottom - button.getBoundingClientRect().top + 5) + 'px';
+      stage.append(meter);
+      root.classList.add('revving');
+      engine('rev');
+      started = performance.now();
+      animate();
+    }, 165);
+    const timeout = setTimeout(() => cancel(), 10000);
+
+    const cancel = () => {
+      clearTimeout(timer);
+      clearTimeout(timeout);
+      cancelAnimationFrame(frame);
+      listeners.abort();
+      if (meter) {
+        raceEngine.stop(.075);
+        meter.remove();
+        root.throttle = 0;
+        root.classList.remove('revving');
+      }
+      cancelThrottle = null;
+    };
+    cancelThrottle = cancel;
+    const release = end => {
+      if (keyboard ? end.code !== 'Space' : end.pointerId !== event.pointerId) return;
+      if (meter && inZone(raceEngine.revLevel(performance.now() - started))) {
+        perfectButton = button;
+        setTimeout(() => { if (perfectButton === button) perfectButton = null; }, 450);
+      }
+      cancel();
+    };
+    window.addEventListener(keyboard ? 'keyup' : 'pointerup', release, options);
+    window.addEventListener('pointercancel', cancel, options);
+    window.addEventListener('blur', cancel, options);
+    if (keyboard) button.addEventListener('blur', cancel, options);
+  }
+  document.addEventListener('pointerdown', beginThrottle);
+  document.addEventListener('keydown', beginThrottle);
 
   let longPressTarget;
   function beginHold(event) {
@@ -747,6 +854,7 @@ const numberGame = (() => {
       if (!pending.size) settle();
       else if (pending.size === 1 && pending.has(spin.final)) {
         root.classList.add('plate-suspense');
+        raceEngine.stop(.23);
         if (canPlay()) {
           tone(soundContext.currentTime, 78, .29, .16, 'sine', 48);
           tone(soundContext.currentTime + .13, 118, .22, .095, 'sine', 60);
@@ -777,13 +885,18 @@ const numberGame = (() => {
     const root = control?.closest('.plate-arcade');
     if (!root || control.disabled) return;
     const command = control.dataset.plateAction;
+    cancelThrottle?.();
     if (command === 'sound') {
       progress.sound = !progress.sound;
       storeGame();
-      control.setAttribute('aria-pressed', String(progress.sound));
-      control.innerHTML = icon(progress.sound ? 'sound' : 'mute');
-      unlockAudio();
-      soundOutput?.gain.setTargetAtTime(progress.sound ? .6 : 0, soundContext.currentTime, .02);
+      for (const toggle of root.querySelectorAll('.plate-sound')) {
+        toggle.setAttribute('aria-pressed', String(progress.sound));
+        toggle.innerHTML = icon(progress.sound ? 'sound' : 'mute');
+      }
+      if (progress.sound) {
+        unlockAudio();
+        engine('idle');
+      } else silence();
       return;
     }
     if (command === 'hold' || command === 'clear') {
@@ -839,6 +952,7 @@ const numberGame = (() => {
       } else {
         previous = run.plate;
         run.round++;
+        run.perfectLaunch = false;
         run.phase = 'round';
         run.result = null;
         run.capacity = roundCapacity();
@@ -864,7 +978,25 @@ const numberGame = (() => {
       reveal = true;
     } else return;
 
-    const audioReady = previous || reveal ? unlockAudio() : undefined;
+    const perfect = previous && perfectButton === control;
+    perfectButton = null;
+    if (perfect && mode === 'sprint') progress.run.perfectLaunch = true;
+    const audioReady = unlockAudio();
+    if (previous) {
+      engine(perfect ? 'boost' : command === 'start' || command === 'next' ? 'launch' : 'pull');
+    } else if (command === 'tab') {
+      if (mode === 'sprint' || mode === 'generator') engine('idle');
+      else raceEngine.stop();
+    } else if (command === 'bank' || command === 'reserve') {
+      engine('coast');
+      if (canPlay()) {
+        const at = soundContext.currentTime;
+        tone(at, 680, .15, .12, 'triangle', 930);
+        tone(at + .09, 1080, .24, .085);
+      }
+    } else if (command === 'next' || command === 'upgrade') {
+      engine(command === 'next' ? 'boost' : 'coast');
+    }
     if (changed) storeGame();
     const qualifier = command === 'tab' ? `[data-mode="${mode}"]` :
       command === 'upgrade' ? `[data-upgrade="${control.dataset.upgrade}"]` :

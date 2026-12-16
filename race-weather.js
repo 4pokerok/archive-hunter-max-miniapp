@@ -60,7 +60,7 @@ class RaceWeather extends HTMLElement {
     const dt = (now - this.last) / 1000;
     if (dt < .015 || !this.photo.naturalWidth) return;
     this.last = now;
-    const target = this.root.hasAttribute('data-spinning') ? 1.8 : 1;
+    const target = this.root.hasAttribute('data-spinning') ? 1.8 : 1 + (this.root.throttle || 0) * .85;
     this.speed += (target - this.speed) * Math.min(1, dt * 5);
     this.time += Math.min(.05, dt) * this.speed;
     const c = this.ctx;
