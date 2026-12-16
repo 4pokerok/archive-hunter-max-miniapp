@@ -6,8 +6,6 @@ const numberGame = (() => {
   const regions = ['30', '77', '78', '93', '99', '116', '123', '150', '196', '777'];
   const maxRolls = 4;
   const maxHolds = 3;
-  const reelDuration = 360;
-  const reelDelay = 68;
   const digits = '0123456789';
   const sample = { symbols: ['М', '3', '1', '7', 'К', 'Т'], region: '77', held: [] };
   const digitValues = (plate) => plate.symbols.slice(1, 4).map(Number);
@@ -83,7 +81,7 @@ const numberGame = (() => {
     return { symbols, region: previous?.region || choose(regions, random), held };
   }
 
-  function newRun(random = Math.random, capacity = maxRolls) {
+  function newRun(random = Math.random, capacity = maxRolls, openingPlate) {
     const takeTwo = (pool) => {
       const first = choose(pool, random);
       return [first, choose(pool.filter((id) => id !== first), random)];
@@ -93,7 +91,7 @@ const numberGame = (() => {
     const late = takeTwo(['ends', 'step', 'zero']);
     return {
       deck: [easy[0], middle[0], easy[1], middle[1], ...late],
-      round: 0, plate: plateRoll(undefined, random), rolls: capacity, capacity,
+      round: 0, plate: plateRoll(openingPlate, random), rolls: capacity, capacity,
       reserve: null, score: 0, streak: 0, completed: 0, phase: 'round', result: null,
     };
   }
@@ -221,6 +219,8 @@ const numberGame = (() => {
     if (run && (!validPlate(run.reserve) || !contracts[run.deck[run.round]][3](run.reserve))) run.reserve = null;
     return {
       run,
+      opening: validPlate(saved.opening) ? saved.opening : sample,
+      generator: validPlate(saved.generator) ? saved.generator : plateRoll(),
       record: nonnegative(saved.record),
       credits: nonnegative(saved.credits),
       sound: saved.sound !== false,
@@ -233,7 +233,6 @@ const numberGame = (() => {
 
   const progress = restore();
   let mode = 'sprint';
-  let generator = plateRoll();
   let effectPreview = null;
   let notice = '';
   let cancelSpin = null;
@@ -297,26 +296,71 @@ const numberGame = (() => {
     });
   }
 
-  function reelMarkup(from, to, index) {
-    const strip = [from, ...Array.from({ length: 4 }, () => choose(alphabet(index), Math.random)), to];
-    return `<span class="plate-reel-window" aria-hidden="true"><span class="plate-reel-tape" data-reel="${index}">
+  const paths = {
+    back: 'M20 12H4m7-7-7 7 7 7',
+    cup: 'M7 4h10v5c0 4-2 7-5 7s-5-3-5-7V4Zm0 2H3c0 4 1 6 5 6m9-6h4c0 4-1 6-5 6m-4 4v4m-4 0h8',
+    token: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0Zm-9-5 4 5-4 5-4-5Z',
+    sound: 'M3 9h4l5-4v14l-5-4H3Zm13 0q3 3 0 6m3-9q6 6 0 12',
+    mute: 'M3 9h4l5-4v14l-5-4H3Zm13 1 5 5m0-5-5 5',
+    sprint: 'M4 21V4m0 1c6-5 9 4 16-1v10c-7 5-10-4-16 1m5-11v10m6-8v10M4 10c6-5 9 4 16-1',
+    generator: 'M5 3h14q2 0 2 2v14q0 2-2 2H5q-2 0-2-2V5q0-2 2-2ZM8 8h.1m3.9 4h.1m3.9 4h.1',
+    garage: 'M3 20V8l9-5 9 5v12h-4V10H7v10Zm4-6h10M7 17h10',
+    tuning: 'M3 7h3m5 0h10M3 17h10m5 0h3M11 7a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0Zm7 10a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0Z',
+    hold: 'M6 10h12q1 0 1 1v8q0 1-1 1H6q-1 0-1-1v-8q0-1 1-1ZM8 10V7a4 4 0 0 1 8 0v3m-4 4v2',
+    open: 'M6 10h12q1 0 1 1v8q0 1-1 1H6q-1 0-1-1v-8q0-1 1-1ZM8 10V7a4 4 0 0 1 8-1m-4 8v2',
+    go: 'm5 6 6 6-6 6m8-12 6 6-6 6',
+  };
+
+  function icon(name) {
+    return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[name]}"/></svg>`;
+  }
+
+  function spinPlan(plate, contract, lastChance) {
+    const free = plate.symbols.map((_, slot) => slot).filter((slot) => !plate.held.includes(slot));
+    const numbers = [1, 2, 3];
+    const initials = [0, 4, 5];
+    const preferred = contract === 'letters' ? initials : numbers;
+    const final = preferred.filter((slot) => free.includes(slot)).at(-1) ?? free.at(-1);
+    const group = numbers.includes(final) ? numbers : initials;
+    const [left, right] = group.filter((slot) => slot !== final).map((slot) => plate.symbols[slot]);
+    const tension = lastChance || left === right || (group === numbers && Math.abs(left - right) === 1);
+    const ordinary = free.filter((slot) => slot !== final);
+    const times = new Map(ordinary.map((slot, order) => [slot, 315 + order * 78]));
+    const pause = tension ? 710 : 360;
+    times.set(final, times.get(ordinary.at(-1)) + pause);
+    return { final, times };
+  }
+
+  function reelMarkup(from, to, index, spin) {
+    const count = spin.final === index ? 13 : 7;
+    const strip = [from];
+    for (let i = 1; i < count - 1; i++) {
+      const pool = alphabet(index).replace(strip.at(-1), '').replace(to, '');
+      strip.push(choose(pool, Math.random));
+    }
+    strip.push(to);
+    return `<span class="plate-reel-window" aria-hidden="true"><span class="plate-reel-tape" data-reel="${index}"
+      style="--rows:${count};--spin-time:${spin.times.get(index)}ms">
       ${strip.map((character) => `<span>${character}</span>`).join('')}</span></span>`;
   }
 
-  function plateMarkup(plate, buttons = false, previous = null) {
+  function plateMarkup(plate, buttons = false, spin = null) {
     const characters = plate.symbols.map((character, index) => {
       const held = plate.held.includes(index);
       const kind = index >= 1 && index <= 3 ? 'digit' : 'letter';
-      const spinning = previous && !held;
-      const className = `plate-character ${kind}${held ? ' plate-locked' : ''}${spinning ? ' plate-spinning' : ''}`;
-      if (spinning) return `<span class="${className}" style="--spin-delay:${index * reelDelay}ms;--spin-time:${reelDuration}ms">
-        <span class="plate-reel-target">${character}</span>${reelMarkup(previous.symbols[index], character, index)}</span>`;
-      if (!buttons || previous) return `<span class="${className}">${character}</span>`;
-      return `<button class="${className}" type="button" data-plate-action="hold" data-slot="${index}" aria-pressed="${held}" aria-label="Символ ${index + 1} — ${character}">${character}</button>`;
+      const spinning = spin?.times.has(index);
+      const style = `plate-character ${kind}${held && buttons ? ' plate-locked' : ''}${spinning ? ' plate-spinning' : ''}`;
+      const value = spinning ? `<span class="plate-reel-target" aria-hidden="true">${character}</span>${reelMarkup(spin.previous.symbols[index], character, index, spin)}` : character;
+      if (!buttons) return `<span class="${style}">${value}</span>`;
+      return `<button type="button" class="${style}" data-plate-action="hold" data-slot="${index}" aria-pressed="${held}"
+        aria-label="Символ ${index + 1} — ${spinning ? 'вращается' : character}" ${spinning ? 'disabled' : ''}>
+        ${value}<span class="plate-latch" aria-hidden="true">${icon(held ? 'hold' : 'open')}</span></button>`;
     }).join('');
-    return `<div class="game-plate" role="group" aria-label="${previous ? 'Прокрутка номера' : `Номер ${formatPlate(plate)}`}">
+    return `<div class="game-plate${buttons ? ' plate-interactive' : ''}" role="group" aria-label="${spin ? 'Прокрутка номера' : `Номер ${formatPlate(plate)}`}">
       <div class="plate-symbols">${characters}</div>
-      <div class="plate-region"><strong>${plate.region}</strong><span>RUS <i aria-hidden="true"></i></span></div>
+      <div class="plate-region"><strong>${plate.region}</strong><span>RUS <i aria-hidden="true"></i></span>
+        ${buttons ? `<button type="button" class="plate-clear" data-plate-action="clear" ${plate.held.length ? '' : 'disabled'}>Снять все</button>` : ''}
+      </div>
     </div>`;
   }
 
@@ -324,40 +368,50 @@ const numberGame = (() => {
     return `<button type="button" class="plate-button ${style}" data-plate-action="${action}" ${disabled ? 'disabled' : ''}>${label}</button>`;
   }
 
-  function plateDisplay(plate, controls, previous, reveal) {
-    const top = !previous && topTrophy(rareTypes(plate));
-    const tier = top?.[4];
-    const decoration = reveal && tier ? '<span class="plate-beam" aria-hidden="true"></span><span class="plate-flare" aria-hidden="true"></span>' : '';
-    return `<div class="plate-display${tier ? ` plate-tier-${tier}` : ''}${decoration ? ` plate-drop plate-drop-${tier}` : ''}">
-      <div class="plate-frame">${plateMarkup(plate, controls, previous)}${decoration}</div>
-      <div class="plate-readout" role="status">${previous ? 'Прокрутка…' :
-        top ? `<strong>${top[0]}</strong> <span>${tiers[tier]}</span>` : ''}</div>
+  const dropLights = '<span class="plate-beam" aria-hidden="true"></span><span class="plate-flare" aria-hidden="true"></span>';
+
+  function dropTitle(trophy) {
+    return `<div class="plate-readout" role="status"><strong>${trophy[0]}</strong> <span>${tiers[trophy[4]]}</span></div>`;
+  }
+
+  function plateDisplay(plate, controls, spin, reveal) {
+    const top = !spin && topTrophy(rareTypes(plate));
+    const show = reveal && top;
+    return `<div class="plate-display${show ? ` plate-drop plate-drop-${top[4]}` : ''}">
+      <div class="plate-frame">${plateMarkup(plate, controls, spin)}${show ? dropLights : ''}</div>
+      ${top ? dropTitle(top) : ''}
     </div>`;
   }
 
   function tabsMarkup() {
-    return `<div class="plate-tabs" aria-label="Разделы игры">${[['sprint', 'Заезд'], ['generator', 'Генератор'], ['garage', 'Гараж'], ['tuning', 'Тюнинг']].map(([id, label]) =>
-      `<button type="button" data-plate-action="tab" data-mode="${id}" aria-pressed="${mode === id}">${label}</button>`).join('')}</div>`;
+    return `<div class="plate-tabs" role="group" aria-label="Разделы игры">${[['sprint', 'Заезд'], ['generator', 'Генератор'], ['garage', 'Гараж'], ['tuning', 'Тюнинг']].map(([id, label]) =>
+      `<button type="button" data-plate-action="tab" data-mode="${id}" aria-pressed="${mode === id}">${icon(id)}${label}</button>`).join('')}</div>`;
   }
 
   function statusCards(run) {
     return `<dl class="plate-telemetry">
-      <div><dt>Задание</dt><dd>${run.round + 1}<span> /${run.deck.length}</span></dd></div>
+      <div><dt>Задание</dt><dd>${run.round + 1}<span> / ${run.deck.length}</span></dd></div>
       <div><dt>Очки</dt><dd>${scoreText(run.score)}</dd></div>
-      <div><dt>Серия</dt><dd>${run.streak}<span> подряд</span></dd></div>
+      <div><dt>Серия</dt><dd>${run.streak}</dd></div>
     </dl>`;
   }
 
+  function holdMarkup(plate, message = '') {
+    const count = plate.held.length;
+    const hint = count ? `Закреплено ${count} из ${maxHolds}` : 'Нажми на символ, чтобы закрепить';
+    return `<div class="plate-hold-info" role="status">${message || hint}</div>`;
+  }
+
   function idleMarkup(run) {
-    const summary = run ? `<dl class="plate-telemetry plate-total">
+    const summary = run ? `<h2>Заезд завершён</h2><dl class="plate-telemetry">
       <div><dt>Очки заезда</dt><dd>${scoreText(run.score)}</dd></div>
-      <div><dt>Задания</dt><dd>${run.completed}<span> /${run.deck.length}</span></dd></div>
+      <div><dt>Задания</dt><dd>${run.completed}<span> / ${run.deck.length}</span></dd></div>
       <div><dt>Рекорд</dt><dd>${scoreText(progress.record)}</dd></div>
-      </dl>` : '<p class="plate-guide">6 заданий. Удерживай до 3 символов и собирай номер.</p>';
+      </dl>` : `${plateMarkup(progress.opening, true)}${holdMarkup(progress.opening)}`;
     return `<section class="plate-stage plate-intro">
-      ${run ? '<h2>Заезд завершён</h2>' : plateMarkup(sample)}
       ${summary}
-      <div class="plate-actions">${button('start', run ? 'Новый заезд' : 'Начать заезд', 'plate-primary')}</div>
+      ${button('start', `${run ? 'Новый заезд' : 'Начать заезд'} ${icon('go')}`, 'plate-primary')}
+      <p class="plate-guide">6 заданий · ${roundCapacity()} ${roundCapacity() === 4 ? 'прокрутки' : 'прокруток'} на каждое</p>
     </section>`;
   }
 
@@ -391,35 +445,45 @@ const numberGame = (() => {
       rarityScore(run.reserve) > rarityScore(run.plate));
   }
 
-  function sprintMarkup(previous, reveal) {
+  function sprintControls(run, spin) {
+    const ready = !spin && contracts[run.deck[run.round]][3](run.plate);
+    const status = ready ? 'Номер подходит' : run.rolls === 0 ? 'Прокрутки закончились' : '';
+    const hint = spin ? 'Прокрутка…' : [notice, status].filter(Boolean).join(' · ');
+    const fuel = Array.from({ length: run.capacity ?? maxRolls }, (_, i) =>
+      `<i class="${i < run.rolls ? 'charged' : ''}" aria-hidden="true"></i>`).join('');
+    return `${run.rolls ? holdMarkup(run.plate, hint) : `<p class="plate-guide" role="status">${hint}</p>`}
+      <div class="plate-actions">
+        <button type="button" class="plate-button plate-roll${!ready ? ' plate-primary' : ''}" data-plate-action="roll" ${!run.rolls || spin ? 'disabled' : ''}>
+          Прокрутить <span class="plate-fuel" role="img" aria-label="Осталось прокруток — ${run.rolls}">${fuel}</span>
+        </button>
+        ${button('bank', 'Сдать номер', ready ? 'plate-primary' : '', !ready)}
+      </div>
+      ${run.reserve ? `<div class="plate-reserve"><div><small>Запасной номер</small><strong>${formatPlate(run.reserve)}</strong></div>
+        ${button('reserve', 'Сдать запасной', '', !canUseReserve(run) || !!spin)}</div>` : ''}
+      ${button('skip', 'Пропустить', 'plate-link', !!spin)}`;
+  }
+
+  function sprintMarkup(spin, reveal) {
     const run = progress.run;
     if (!run || run.phase === 'finished') return idleMarkup(run);
     if (run.phase === 'result') return statusCards(run) + resultMarkup(run);
-    const [title, rule, points, matches] = contracts[run.deck[run.round]];
-    const ready = !previous && matches(run.plate);
-    const reserve = canUseReserve(run);
-    const status = ready ? 'Номер подходит' : run.rolls === 0 ? 'Прокрутки закончились' : '';
-    return statusCards(run) + `<section class="plate-stage plate-driving${ready ? ' plate-ready' : ''}">
+    const [title, rule, points] = contracts[run.deck[run.round]];
+    return statusCards(run) + `<section class="plate-stage plate-driving">
       <div class="plate-contract"><div><h2>${title}</h2><p>${rule}</p></div><strong>+${points}</strong></div>
-      ${plateDisplay(run.plate, !!run.rolls, previous, reveal)}
-      <div class="plate-stage-footer"><p class="plate-guide" role="status">${previous ? '' : [notice, status].filter(Boolean).join(' · ')}</p><small>${run.plate.held.length}/${maxHolds} удержано</small></div>
-      <div class="plate-actions">
-        <button type="button" class="plate-button plate-roll" data-plate-action="roll" ${run.rolls === 0 || previous ? 'disabled' : ''}>
-          Прокрутить <span class="plate-fuel" role="img" aria-label="Осталось прокруток — ${run.rolls}">${Array.from({ length: run.capacity ?? maxRolls }, (_, i) => `<i class="${i < run.rolls ? 'charged' : ''}" aria-hidden="true"></i>`).join('')}</span>
-        </button>
-        ${button('bank', 'Сдать номер', 'plate-primary', !ready)}
-        ${button('skip', 'Пропустить', 'plate-link', !!previous)}
-      </div>
-      ${run.reserve ? `<div class="plate-reserve"><div><small>Запасной номер</small><strong>${formatPlate(run.reserve)}</strong></div>
-        ${button('reserve', 'Сдать запасной', 'plate-secondary', !reserve || !!previous)}</div>` : ''}
+      ${plateDisplay(run.plate, !!run.rolls, spin, reveal)}
+      <div class="plate-controls">${sprintControls(run, spin)}</div>
     </section>`;
   }
 
-  function generatorMarkup(previous, reveal) {
+  function generatorControls(spin) {
+    return `${holdMarkup(progress.generator, spin ? 'Прокрутка…' : '')}
+      <div class="plate-actions">${button('generate', 'Сгенерировать', 'plate-primary', !!spin)}${button('region', 'Другой регион', '', !!spin)}</div>`;
+  }
+
+  function generatorMarkup(spin, reveal) {
     return `<section class="plate-stage plate-driving">
-      ${plateDisplay(generator, true, previous, reveal)}
-      <div class="plate-stage-footer"><p class="plate-guide" role="status">${notice}</p><small>${generator.held.length}/${maxHolds} удержано</small></div>
-      <div class="plate-actions">${button('generate', 'Сгенерировать', 'plate-primary', !!previous)}${button('region', 'Другой регион', 'plate-secondary', !!previous)}</div>
+      ${plateDisplay(progress.generator, true, spin, reveal)}
+      <div class="plate-controls">${generatorControls(spin)}</div>
     </section>`;
   }
 
@@ -467,17 +531,29 @@ const numberGame = (() => {
     </section>`;
   }
 
-  function content(previous = null, reveal = false) {
-    const body = mode === 'sprint' ? sprintMarkup(previous, reveal) : mode === 'generator' ? generatorMarkup(previous, reveal) :
+  function content(spin = null, reveal = false) {
+    const body = mode === 'sprint' ? sprintMarkup(spin, reveal) : mode === 'generator' ? generatorMarkup(spin, reveal) :
       mode === 'tuning' ? tuningMarkup() : garageMarkup(reveal);
-    return `<header class="plate-header"><h1>Номерной заезд</h1><div class="plate-wallet">
-      <p>Рекорд <strong>${scoreText(progress.record)}</strong></p><p>Жетоны <strong>${scoreText(progress.credits)}</strong></p>
-      <button type="button" class="plate-sound" data-plate-action="sound" aria-pressed="${progress.sound}">Звук</button>
-      </div></header>${tabsMarkup()}${body}`;
+    return `${tabsMarkup()}<div class="plate-panel">${body}</div>`;
   }
 
   function view() {
-    return `<section class="plate-arcade" tabindex="-1" aria-label="Номерной заезд">${content()}</section>`;
+    return `<section class="plate-arcade" tabindex="-1" aria-label="Номерной заезд">
+      <header class="plate-header">
+        <a href="#overview" class="plate-exit">${icon('back')} Назад</a>
+        <div class="plate-wallet">
+          <p>${icon('cup')} <span>Рекорд</span> <strong data-record>${scoreText(progress.record)}</strong></p>
+          <p>${icon('token')} <span>Жетоны</span> <strong data-credits>${scoreText(progress.credits)}</strong></p>
+          <button type="button" class="plate-sound" data-plate-action="sound" aria-label="Звук" aria-pressed="${progress.sound}">
+            ${icon(progress.sound ? 'sound' : 'mute')}</button>
+        </div>
+      </header>
+      <div class="plate-hero">
+        <img src="night-run.webp" alt="" fetchpriority="high" width="2060" height="763">
+        <h1>Номерной <span>заезд</span></h1>
+      </div>
+      <div class="plate-console">${content()}</div>
+    </section>`;
   }
 
   function buyUpgrade(id) {
@@ -496,51 +572,136 @@ const numberGame = (() => {
     return maxRolls + (upgrades.rolls.levels[progress.levels.rolls - 1] || 0);
   }
 
+  function playablePlate() {
+    if (mode === 'generator') return progress.generator;
+    if (mode !== 'sprint') return null;
+    const run = progress.run;
+    if (!run) return progress.opening;
+    return run.phase === 'round' && run.rolls > 0 ? run.plate : null;
+  }
+
+  function adjustHolds(root, slot) {
+    const plate = playablePlate();
+    if (!plate) return;
+    const next = slot === null ? { ...plate, held: [] } : toggleHold(plate, slot);
+    const limited = next === plate;
+    plate.held = next.held;
+    const info = root.querySelector('.plate-hold-info');
+    info.outerHTML = holdMarkup(plate, limited ? 'Можно закрепить до трёх символов' : '');
+    if (limited) return;
+    root.querySelector('.plate-clear').disabled = !plate.held.length;
+    storeGame();
+    const locking = plate.held.includes(slot);
+    for (const cell of root.querySelectorAll('button[data-slot]')) {
+      const held = plate.held.includes(Number(cell.dataset.slot));
+      if (cell.getAttribute('aria-pressed') === String(held)) continue;
+      cell.classList.toggle('plate-locked', held);
+      cell.setAttribute('aria-pressed', String(held));
+      cell.querySelector('.plate-latch').innerHTML = icon(held ? 'hold' : 'open');
+    }
+    unlockAudio();
+    if (canPlay()) tone(soundContext.currentTime, locking ? 560 : 350, .07, .11, 'triangle', locking ? 840 : 210);
+    if (slot === null) root.querySelector('[data-slot]:enabled')?.focus({ preventScroll: true });
+  }
+
+  let longPressTarget;
+  function beginHold(event) {
+    if (!event.isPrimary || event.button !== 0) return;
+    longPressTarget = null;
+    const cell = event.target.closest('.plate-character[data-slot]:enabled');
+    if (!cell) return;
+    const listeners = new AbortController();
+    const timer = setTimeout(() => {
+      listeners.abort();
+      if (!cell.isConnected || cell.disabled) return;
+      longPressTarget = cell;
+      adjustHolds(cell.closest('.plate-arcade'), Number(cell.dataset.slot));
+    }, 350);
+    const cancel = () => {
+      clearTimeout(timer);
+      listeners.abort();
+    };
+    const options = { signal: listeners.signal };
+    window.addEventListener('pointermove', (move) => {
+      if (Math.hypot(move.clientX - event.clientX, move.clientY - event.clientY) > 10) cancel();
+    }, options);
+    for (const name of ['pointerup', 'pointercancel', 'blur']) window.addEventListener(name, cancel, options);
+  }
+
+  document.addEventListener('pointerdown', beginHold);
+
   function paint(root, selector, previous, reveal = false) {
+    const screen = root.querySelector('.plate-console');
     const focusControl = () => {
       const control = root.querySelector(selector);
       (control && !control.disabled ? control : root).focus({ preventScroll: true });
     };
-    if (!previous) {
-      root.innerHTML = content(null, reveal);
+    root.querySelector('[data-record]').textContent = scoreText(progress.record);
+    root.querySelector('[data-credits]').textContent = scoreText(progress.credits);
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const run = mode === 'sprint' ? progress.run : null;
+    const plate = run?.plate ?? progress.generator;
+    if (!previous || reduced) {
+      screen.innerHTML = content(null, reveal || !!previous);
+      if (previous) playReveal(topTrophy(rareTypes(plate))?.[4]);
       focusControl();
       return;
     }
 
     cancelSpin?.();
+    const spin = spinPlan(plate, run?.deck[run.round], run?.rolls === 0);
     root.dataset.spinning = '';
-    root.innerHTML = content(previous);
-    if (root.contains(document.activeElement) || document.activeElement === document.body) root.focus({ preventScroll: true });
-    const pending = new Set([...root.querySelectorAll('[data-reel]')].map((reel) => Number(reel.dataset.reel)));
-    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    screen.innerHTML = content({ ...spin, previous });
+    root.focus({ preventScroll: true });
+    const pending = new Set(spin.times.keys());
     const settle = () => {
-      cancelSpin?.();
+      const restoreFocus = document.activeElement === root;
+      cancelSpin();
       if (!root.isConnected) return;
-      const restoreFocus = document.activeElement === root || root.contains(document.activeElement);
-      const soundFocused = document.activeElement === root.querySelector('[data-plate-action="sound"]');
-      const plate = mode === 'generator' ? generator : progress.run.plate;
-      root.innerHTML = content(null, true);
-      playReveal(topTrophy(rareTypes(plate))?.[4]);
-      if (soundFocused) root.querySelector('[data-plate-action="sound"]').focus({ preventScroll: true });
-      else if (restoreFocus) focusControl();
+      screen.querySelector('.game-plate').setAttribute('aria-label', `Номер ${formatPlate(plate)}`);
+      screen.querySelector('.plate-controls').innerHTML = run ? sprintControls(run, null) : generatorControls(null);
+      const top = topTrophy(rareTypes(plate));
+      if (top) {
+        const display = screen.querySelector('.plate-display');
+        display.classList.add('plate-drop', `plate-drop-${top[4]}`);
+        display.querySelector('.plate-frame').insertAdjacentHTML('beforeend', dropLights);
+        display.insertAdjacentHTML('beforeend', dropTitle(top));
+        playReveal(top[4]);
+      }
+      if (restoreFocus) focusControl();
     };
     const stop = (index) => {
-      if (!root.isConnected || !pending.delete(index)) return;
-      root.querySelector(`[data-reel="${index}"]`)?.closest('.plate-character').classList.add('plate-reel-stopped');
+      if (!root.isConnected) {
+        cancelSpin?.();
+        return;
+      }
+      if (!pending.delete(index)) return;
+      const cell = screen.querySelector(`[data-reel="${index}"]`).closest('.plate-character');
+      cell.classList.remove('plate-spinning');
+      cell.querySelector('.plate-reel-window').remove();
+      if (cell.matches('button')) {
+        cell.disabled = false;
+        cell.setAttribute('aria-label', `Символ ${index + 1} — ${plate.symbols[index]}`);
+      }
       playStop(index);
       if (!pending.size) settle();
+      else if (pending.size === 1 && pending.has(spin.final)) {
+        root.classList.add('plate-suspense');
+        if (canPlay()) {
+          tone(soundContext.currentTime, 78, .29, .16, 'sine', 48);
+          tone(soundContext.currentTime + .13, 118, .22, .095, 'sine', 60);
+        }
+      }
     };
     const onEnd = (event) => {
       if (event.animationName === 'plate-reel-drop') stop(Number(event.target.dataset.reel));
     };
-    const fallback = [...pending].map((index) => setTimeout(() => stop(index),
-      (reduced ? 1 : reelDuration) + index * reelDelay + 105));
-    const guard = setTimeout(settle, reelDuration + reelDelay * 5 + 160);
+    const fallback = [...spin.times].map(([index, duration]) => setTimeout(() => stop(index), duration + 100));
     root.addEventListener('animationend', onEnd);
     cancelSpin = () => {
       fallback.forEach(clearTimeout);
-      clearTimeout(guard);
       root.removeEventListener('animationend', onEnd);
+      root.classList.remove('plate-suspense');
       delete root.dataset.spinning;
       cancelSpin = null;
     };
@@ -555,8 +716,16 @@ const numberGame = (() => {
       progress.sound = !progress.sound;
       storeGame();
       control.setAttribute('aria-pressed', String(progress.sound));
+      control.innerHTML = icon(progress.sound ? 'sound' : 'mute');
       unlockAudio();
       soundOutput?.gain.setTargetAtTime(progress.sound ? .6 : 0, soundContext.currentTime, .02);
+      return;
+    }
+    if (command === 'hold' || command === 'clear') {
+      if (longPressTarget !== control || !event.detail) {
+        adjustHolds(root, command === 'hold' ? Number(control.dataset.slot) : null);
+      }
+      longPressTarget = null;
       return;
     }
     if (Object.hasOwn(root.dataset, 'spinning') && command !== 'tab') return;
@@ -570,17 +739,11 @@ const numberGame = (() => {
       cancelSpin?.();
       mode = control.dataset.mode;
     } else if (command === 'start') {
-      previous = run?.plate ?? sample;
-      progress.run = newRun(Math.random, roundCapacity());
+      previous = run?.plate ?? progress.opening;
+      progress.run = newRun(Math.random, roundCapacity(), !run && previous.held.length ? previous : undefined);
+      progress.opening = { ...sample, held: [] };
       focus = 'roll';
       changed = true;
-    } else if (command === 'hold') {
-      const plate = mode === 'generator' ? generator : run?.phase === 'round' && run.rolls > 0 ? run.plate : null;
-      if (!plate) return;
-      const next = toggleHold(plate, Number(control.dataset.slot));
-      if (next === plate) notice = 'Можно удержать три символа';
-      if (mode === 'generator') generator = next;
-      else { run.plate = next; changed = true; }
     } else if (command === 'roll' && run?.phase === 'round' && run.rolls > 0) {
       previous = run.plate;
       run.reserve = reservePlate(run);
@@ -621,10 +784,13 @@ const numberGame = (() => {
       }
       changed = true;
     } else if (command === 'generate') {
-      previous = generator;
-      generator = plateRoll(generator);
+      previous = progress.generator;
+      progress.generator = plateRoll(previous);
+      changed = true;
     } else if (command === 'region') {
-      generator = { ...generator, region: regions[(regions.indexOf(generator.region) + 1) % regions.length] };
+      const { generator } = progress;
+      generator.region = regions[(regions.indexOf(generator.region) + 1) % regions.length];
+      changed = true;
     } else if (command === 'upgrade') {
       if (!buyUpgrade(control.dataset.upgrade)) return;
       changed = true;
@@ -635,8 +801,7 @@ const numberGame = (() => {
 
     const audioReady = previous || reveal ? unlockAudio() : undefined;
     if (changed) storeGame();
-    const qualifier = command === 'hold' ? `[data-slot="${control.dataset.slot}"]` :
-      command === 'tab' ? `[data-mode="${mode}"]` :
+    const qualifier = command === 'tab' ? `[data-mode="${mode}"]` :
       command === 'upgrade' ? `[data-upgrade="${control.dataset.upgrade}"]` :
       command === 'preview' ? `[data-tier="${effectPreview}"]` : '';
     paint(root, `[data-plate-action="${focus}"]${qualifier}`, previous, reveal);
